@@ -4,6 +4,15 @@ All notable changes to `poli-page-rocket` are documented here. Format follows [K
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-01
+
+Requires the `poli-page` SDK 0.17 (`poli-page = "0.17"`, that is `>=0.17.0, <0.18.0`) and passes the API contract v0.17.0. There is no 0.16 release of the crate.
+
+### Changed
+
+- Depends on `poli-page` `0.17` from crates.io (was `0.15`).
+- Contract tests run against the API contract v0.17.0. The API now returns `API_KEY_EXPIRED` (401) and `PROJECT_OUT_OF_SCOPE` (403), neither retried, and `INVALID_API_KEY` also covers a revoked key, a deleted environment and a disabled or deleted service account. The crate maps no API error codes itself: the SDK 0.17 error types carry them through.
+
 ## [0.15.0] - 2026-11-17
 
 Requires the `poli-page` SDK 0.15 (`poli-page = "0.15"`, that is `>=0.15.0, <0.16.0`) and passes the API contract v0.15.0. There is no 0.14 release of the crate.
@@ -57,7 +66,8 @@ Breaking: requires the `poli-page` SDK 0.13, which carries the environments cont
 ### Fixed
 - `PdfResponse` / `headers::content_disposition`: control characters (CR/LF, TAB, DEL, C1) are now stripped from the `Content-Disposition` filename instead of surviving as `_` in the ASCII fallback and as `%0D%0A`-style escapes in `filename*`; `\` and `"` stay escaped as quoted-pairs.
 
-[Unreleased]: https://github.com/poli-page/rocketrs/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/poli-page/rocketrs/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/poli-page/rocketrs/compare/v0.15.0...v0.17.0
 [0.15.0]: https://github.com/poli-page/rocketrs/compare/v0.13.1...v0.15.0
 [0.13.1]: https://github.com/poli-page/rocketrs/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/poli-page/rocketrs/releases/tag/v0.13.0
