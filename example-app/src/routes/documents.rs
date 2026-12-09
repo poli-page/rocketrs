@@ -1,21 +1,20 @@
-use poli_page::{RenderInput, ThumbnailOptions};
+use poli_page::{ThumbnailFormat, ThumbnailOptions};
 use poli_page_rocket::{DocumentRedirect, PoliPageClient, PoliPageError, PreviewResponse};
 use rocket::http::Status;
+use rocket::request::Request;
+use rocket::response::{self, Responder};
 use rocket::serde::json::Json;
 use rocket::{delete, get, post, State};
 use serde_json::{json, Value};
 
-#[post("/documents")]
-pub async fn create(client: &State<PoliPageClient>) -> Result<Json<Value>, PoliPageError> {
-    let descriptor = client
-        .render()
-        .document(RenderInput {
-            project: "getting-started".into(),
-            template: "welcome".into(),
-            data: json!({ "name": "SDK Demo" }),
-            ..Default::default()
-        })
-        .await?;
+use super::render::DemoParams;
+
+#[post("/documents?<params..>")]
+pub async fn create(
+    params: DemoParams,
+    client: &State<PoliPageClient>,
+) -> Result<Json<Value>, PoliPageError> {
+    let descriptor = client.render().document(params.input()).await?;
     Ok(Json(json!({
         "documentId": descriptor.document_id,
         "pageCount": descriptor.page_count,
@@ -38,15 +37,86 @@ pub async fn delete(id: &str, client: &State<PoliPageClient>) -> Result<Status, 
     Ok(Status::NoContent)
 }
 
-#[get("/documents/<id>/thumbnails")]
+/// Smallest and largest `width` the thumbnails route accepts.
+const WIDTH_RANGE: std::ops::RangeInclusive<u32> = 64..=1200;
+/// Width used when the query has none.
+const DEFAULT_WIDTH: u32 = 200;
+
+/// What the thumbnails route answers: the SDK's error, or a `400` for a
+/// query parameter out of range (same `{ code, message, status, requestId }`
+/// shape as the SDK's errors).
+pub enum ThumbnailsError {
+    Sdk(PoliPageError),
+    BadRequest(String),
+}
+
+impl From<poli_page::Error> for ThumbnailsError {
+    fn from(e: poli_page::Error) -> Self {
+        Self::Sdk(e.into())
+    }
+}
+
+impl<'r> Responder<'r, 'static> for ThumbnailsError {
+    fn respond_to(self, req: &'r Request<'_>) -> response::Result<'static> {
+        match self {
+            Self::Sdk(e) => e.respond_to(req),
+            Self::BadRequest(message) => {
+                let body = json!({
+                    "code": "VALIDATION_ERROR",
+                    "message": message,
+                    "status": 400,
+                    "requestId": null,
+                });
+                (Status::BadRequest, Json(body)).respond_to(req)
+            }
+        }
+    }
+}
+
+fn thumbnail_options(
+    width: Option<&str>,
+    format: Option<&str>,
+) -> Result<ThumbnailOptions, ThumbnailsError> {
+    let width = match width {
+        None => DEFAULT_WIDTH,
+        Some(w) => w
+            .parse::<u32>()
+            .ok()
+            .filter(|w| WIDTH_RANGE.contains(w))
+            .ok_or_else(|| {
+                ThumbnailsError::BadRequest(format!(
+                    "width must be an integer from {} to {}",
+                    WIDTH_RANGE.start(),
+                    WIDTH_RANGE.end()
+                ))
+            })?,
+    };
+    let format = match format {
+        None => None,
+        Some("png") => Some(ThumbnailFormat::Png),
+        Some("jpeg") => Some(ThumbnailFormat::Jpeg),
+        Some("webp") => Some(ThumbnailFormat::Webp),
+        Some(_) => {
+            return Err(ThumbnailsError::BadRequest(
+                "format must be png, jpeg or webp".to_owned(),
+            ))
+        }
+    };
+    Ok(ThumbnailOptions {
+        format,
+        ..ThumbnailOptions::new().width(width)
+    })
+}
+
+#[get("/documents/<id>/thumbnails?<width>&<format>")]
 pub async fn thumbnails(
     id: &str,
+    width: Option<&str>,
+    format: Option<&str>,
     client: &State<PoliPageClient>,
-) -> Result<Json<Value>, PoliPageError> {
-    let result = client
-        .documents()
-        .thumbnails(id, Some(ThumbnailOptions::new().width(200)))
-        .await?;
+) -> Result<Json<Value>, ThumbnailsError> {
+    let options = thumbnail_options(width, format)?;
+    let result = client.documents().thumbnails(id, Some(options)).await?;
     // Thumbnail is Deserialize-only in the SDK; map by hand.
     let value = json!(result
         .into_iter()

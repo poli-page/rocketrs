@@ -17,8 +17,9 @@ struct Seen {
 }
 
 /// Starts a fake API on a free local port that records what it receives. It
-/// serves `GET /v1/documents/doc_1/preview` and answers everything else with
-/// the API's `404 TEMPLATE_NOT_FOUND` body.
+/// serves `GET /v1/documents/doc_1/preview` and
+/// `POST /v1/documents/doc_1/thumbnails`, and answers everything else with the
+/// API's `404 TEMPLATE_NOT_FOUND` body.
 fn fake_api() -> (String, Arc<Mutex<Vec<Seen>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base_url = format!("http://{}", listener.local_addr().unwrap());
@@ -48,6 +49,15 @@ fn fake_api() -> (String, Arc<Mutex<Vec<Seen>>>) {
             reader.read_exact(&mut body).unwrap();
             let (status, content_type, answer) = if path == "/v1/documents/doc_1/preview" {
                 ("200 OK", "text/html", "<h1>Stored</h1>".to_owned())
+            } else if path == "/v1/documents/doc_1/thumbnails" {
+                let answer = json!({ "thumbnails": [{
+                    "page": 1,
+                    "width": 200,
+                    "height": 283,
+                    "contentType": "image/png",
+                    "data": "AAAA",
+                }] });
+                ("200 OK", "application/json", answer.to_string())
             } else {
                 let answer = json!({
                     "error": "TEMPLATE_NOT_FOUND",
@@ -284,4 +294,151 @@ async fn stream_render_error_answers_json_before_any_pdf_header() {
     let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();
     assert_eq!(body["code"], "TEMPLATE_NOT_FOUND");
     assert_eq!(body["status"], 404);
+}
+
+/// The four render routes, as (method, path) pairs.
+const RENDER_ROUTES: [(&str, &str); 4] = [
+    ("GET", "/render/pdf"),
+    ("GET", "/render/stream"),
+    ("POST", "/render/file"),
+    ("POST", "/documents"),
+];
+
+async fn dispatch(c: &Client, method: &str, uri: &str) {
+    match method {
+        "GET" => c.get(uri.to_owned()).dispatch().await,
+        _ => c.post(uri.to_owned()).dispatch().await,
+    };
+}
+
+/// Every render route reads `project`, `template` and `name` from the query
+/// and sends them to the SDK; a missing parameter keeps its default.
+#[rocket::async_test]
+async fn render_routes_take_project_template_and_name_from_the_query() {
+    let cases = [
+        (
+            "",
+            json!({ "project": "getting-started", "template": "welcome", "data": { "name": "SDK Demo" } }),
+        ),
+        (
+            "?name=Ada",
+            json!({ "project": "getting-started", "template": "welcome", "data": { "name": "Ada" } }),
+        ),
+        (
+            "?project=other&template=invoice&name=Ada%20Lovelace",
+            json!({ "project": "other", "template": "invoice", "data": { "name": "Ada Lovelace" } }),
+        ),
+        (
+            "?template=does-not-exist",
+            json!({ "project": "getting-started", "template": "does-not-exist", "data": { "name": "SDK Demo" } }),
+        ),
+        (
+            "?project=&template=&name=",
+            json!({ "project": "getting-started", "template": "welcome", "data": { "name": "SDK Demo" } }),
+        ),
+    ];
+    for (method, path) in RENDER_ROUTES {
+        for (query, expected) in &cases {
+            let (base_url, seen) = fake_api();
+            let c = client(&base_url).await;
+            dispatch(&c, method, &format!("{path}{query}")).await;
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen.len(), 1, "{method} {path}{query}");
+            assert_eq!(seen[0].path, "/v1/render", "{method} {path}{query}");
+            assert_eq!(&seen[0].body, expected, "{method} {path}{query}");
+        }
+    }
+}
+
+#[rocket::async_test]
+async fn unknown_template_in_the_query_answers_the_404_template_not_found_payload() {
+    let (base_url, _seen) = fake_api();
+    let c = client(&base_url).await;
+
+    let r = c
+        .get("/render/pdf?template=does-not-exist")
+        .dispatch()
+        .await;
+    assert_eq!(r.status(), Status::NotFound);
+    let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();
+    assert_eq!(body["code"], "TEMPLATE_NOT_FOUND");
+    assert_eq!(body["status"], 404);
+    assert_eq!(body["requestId"], "req_fake_404");
+}
+
+/// Thumbnails pass `width` and `format` to the SDK; with neither, the width
+/// stays at the demo's 200 and no format is sent.
+#[rocket::async_test]
+async fn thumbnails_pass_width_and_format_to_the_sdk() {
+    let cases = [
+        ("", json!({ "thumbnails": { "width": 200 } })),
+        ("?width=64", json!({ "thumbnails": { "width": 64 } })),
+        (
+            "?width=1200&format=webp",
+            json!({ "thumbnails": { "width": 1200, "format": "webp" } }),
+        ),
+        (
+            "?format=png",
+            json!({ "thumbnails": { "width": 200, "format": "png" } }),
+        ),
+        (
+            "?format=jpeg&width=300",
+            json!({ "thumbnails": { "width": 300, "format": "jpeg" } }),
+        ),
+    ];
+    for (query, expected) in cases {
+        let (base_url, seen) = fake_api();
+        let c = client(&base_url).await;
+        let r = c
+            .get(format!("/documents/doc_1/thumbnails{query}"))
+            .dispatch()
+            .await;
+        assert_eq!(r.status(), Status::Ok, "{query}");
+        let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();
+        assert_eq!(body[0]["page"], 1, "{query}");
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1, "{query}");
+        assert_eq!(seen[0].path, "/v1/documents/doc_1/thumbnails", "{query}");
+        assert_eq!(seen[0].body, expected, "{query}");
+    }
+}
+
+/// An out-of-range `width` or an unknown `format` answers 400 with a JSON
+/// body, and the API is not called.
+#[rocket::async_test]
+async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
+    let cases = [
+        ("?width=63", "width"),
+        ("?width=1201", "width"),
+        ("?width=0", "width"),
+        ("?width=wide", "width"),
+        ("?width=-5", "width"),
+        ("?format=gif", "format"),
+        ("?format=PNG", "format"),
+    ];
+    for (query, field) in cases {
+        let (base_url, seen) = fake_api();
+        let c = client(&base_url).await;
+        let r = c
+            .get(format!("/documents/doc_1/thumbnails{query}"))
+            .dispatch()
+            .await;
+        assert_eq!(r.status(), Status::BadRequest, "{query}");
+        assert_eq!(
+            r.headers().get_one("content-type"),
+            Some("application/json"),
+            "{query}"
+        );
+        let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();
+        assert_eq!(body["code"], "VALIDATION_ERROR", "{query}");
+        assert_eq!(body["status"], 400, "{query}");
+        assert!(
+            body["message"].as_str().unwrap().contains(field),
+            "{query}: {body}"
+        );
+        assert!(
+            seen.lock().unwrap().is_empty(),
+            "{query}: the API was called"
+        );
+    }
 }

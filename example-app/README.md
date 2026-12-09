@@ -30,9 +30,11 @@ cargo run --bin render_to_file
 | POST | `/documents` | `Json` `{ documentId, pageCount, sizeBytes }` after `render.document` |
 | GET | `/documents/<id>` | `DocumentRedirect` (302 → presigned S3 URL) |
 | GET | `/documents/<id>/preview` | `PreviewResponse` |
-| GET | `/documents/<id>/thumbnails` | `Json<Vec<Thumbnail>>` |
+| GET | `/documents/<id>/thumbnails` | `Json<Vec<Thumbnail>>`; optional `width` (64 to 1200, default 200) and `format` (`png`, `jpeg`, `webp`), anything else answers `400` JSON |
 | DELETE | `/documents/<id>` | 204 No Content |
 | GET | `/errors/not-found` | Renders template `does-not-exist`; the crate's error handler answers `404` with the SDK error's `to_payload()`: `{ code: "TEMPLATE_NOT_FOUND", message, status: 404, requestId }` |
+
+The four render routes (`/render/pdf`, `/render/stream`, `/render/file`, `/documents`) read optional query parameters `project`, `template` and `name`, defaulting to `getting-started`, `welcome` and `SDK Demo`; the SDK input is `{ project, template, data: { name } }`. An empty parameter keeps its default.
 
 ## Tests
 
