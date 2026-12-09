@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use poli_page_rocket::PoliPageFairing;
 use rocket::http::{ContentType, Status};
-use rocket::local::asynchronous::Client;
+use rocket::local::asynchronous::{Client, LocalResponse};
 use serde_json::{json, Value};
 
 /// A request the fake API received.
@@ -17,9 +17,10 @@ struct Seen {
 }
 
 /// Starts a fake API on a free local port that records what it receives. It
-/// serves `GET /v1/documents/doc_1/preview` and
-/// `POST /v1/documents/doc_1/thumbnails`, and answers everything else with the
-/// API's `404 TEMPLATE_NOT_FOUND` body.
+/// serves `GET /v1/documents/doc_1/preview`,
+/// `POST /v1/documents/doc_1/thumbnails`, `POST /v1/render` when the template
+/// is `invoice` (with `GET /storage/invoice.pdf` as its presigned URL), and
+/// answers everything else with the API's `404 TEMPLATE_NOT_FOUND` body.
 fn fake_api() -> (String, Arc<Mutex<Vec<Seen>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base_url = format!("http://{}", listener.local_addr().unwrap());
@@ -331,11 +332,11 @@ const RENDER_ROUTES: [(&str, &str); 4] = [
     ("POST", "/documents"),
 ];
 
-async fn dispatch(c: &Client, method: &str, uri: &str) {
+async fn dispatch<'a>(c: &'a Client, method: &str, uri: &str) -> LocalResponse<'a> {
     match method {
         "GET" => c.get(uri.to_owned()).dispatch().await,
         _ => c.post(uri.to_owned()).dispatch().await,
-    };
+    }
 }
 
 /// Every render route reads `project`, `template` and `name` from the query
@@ -374,6 +375,26 @@ async fn render_routes_take_project_template_and_name_from_the_query() {
             assert_eq!(seen[0].path, "/v1/render", "{method} {path}{query}");
             assert_eq!(&seen[0].body, expected, "{method} {path}{query}");
         }
+    }
+}
+
+/// An unknown template in the query is the API's 404 `TEMPLATE_NOT_FOUND`,
+/// answered as JSON by every render route.
+#[rocket::async_test]
+async fn render_routes_answer_404_for_an_unknown_template_in_the_query() {
+    for (method, path) in RENDER_ROUTES {
+        let (base_url, _seen) = fake_api();
+        let c = client(&base_url).await;
+        let r = dispatch(&c, method, &format!("{path}?template=does-not-exist")).await;
+        assert_eq!(r.status(), Status::NotFound, "{method} {path}");
+        assert_eq!(
+            r.headers().get_one("content-type"),
+            Some("application/json; charset=utf-8"),
+            "{method} {path}"
+        );
+        let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();
+        assert_eq!(body["code"], "TEMPLATE_NOT_FOUND", "{method} {path}");
+        assert_eq!(body["status"], 404, "{method} {path}");
     }
 }
 
