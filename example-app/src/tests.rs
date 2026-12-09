@@ -25,6 +25,7 @@ fn fake_api() -> (String, Arc<Mutex<Vec<Seen>>>) {
     let base_url = format!("http://{}", listener.local_addr().unwrap());
     let seen = Arc::new(Mutex::new(Vec::new()));
     let log = Arc::clone(&seen);
+    let origin = base_url.clone();
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let mut stream = stream.unwrap();
@@ -47,7 +48,33 @@ fn fake_api() -> (String, Arc<Mutex<Vec<Seen>>>) {
             }
             let mut body = vec![0; content_length];
             reader.read_exact(&mut body).unwrap();
-            let (status, content_type, answer) = if path == "/v1/documents/doc_1/preview" {
+            let renders_invoice = path == "/v1/render"
+                && serde_json::from_slice::<Value>(&body).is_ok_and(|b| b["template"] == "invoice");
+            let (status, content_type, answer) = if renders_invoice {
+                let descriptor = json!({
+                    "documentId": "doc_1",
+                    "organizationId": "org_1",
+                    "projectId": "p_1",
+                    "projectSlug": "getting-started",
+                    "templateId": "t_1",
+                    "templateSlug": "invoice",
+                    "environment": "sandbox",
+                    "apiKeyId": "k_1",
+                    "format": "A4",
+                    "orientation": "portrait",
+                    "locale": "en-US",
+                    "pageCount": 1,
+                    "sizeBytes": 8,
+                    "metadata": {},
+                    "presignedPdfUrl": format!("{origin}/storage/invoice.pdf"),
+                    "expiresAt": "2026-09-29T10:00:22.000Z",
+                    "createdAt": "2026-09-29T09:45:22.000Z",
+                    "diagnostics": [],
+                });
+                ("200 OK", "application/json", descriptor.to_string())
+            } else if path == "/storage/invoice.pdf" {
+                ("200 OK", "application/pdf", "%PDF-1.4".to_owned())
+            } else if path == "/v1/documents/doc_1/preview" {
                 ("200 OK", "text/html", "<h1>Stored</h1>".to_owned())
             } else if path == "/v1/documents/doc_1/thumbnails" {
                 let answer = json!({ "thumbnails": [{
@@ -325,8 +352,8 @@ async fn render_routes_take_project_template_and_name_from_the_query() {
             json!({ "project": "getting-started", "template": "welcome", "data": { "name": "Ada" } }),
         ),
         (
-            "?project=other&template=invoice&name=Ada%20Lovelace",
-            json!({ "project": "other", "template": "invoice", "data": { "name": "Ada Lovelace" } }),
+            "?project=other&template=receipt&name=Ada%20Lovelace",
+            json!({ "project": "other", "template": "receipt", "data": { "name": "Ada Lovelace" } }),
         ),
         (
             "?template=does-not-exist",
@@ -350,20 +377,21 @@ async fn render_routes_take_project_template_and_name_from_the_query() {
     }
 }
 
+/// The download is named after the template in the query (the fake API
+/// renders only `invoice`).
 #[rocket::async_test]
-async fn unknown_template_in_the_query_answers_the_404_template_not_found_payload() {
-    let (base_url, _seen) = fake_api();
-    let c = client(&base_url).await;
-
-    let r = c
-        .get("/render/pdf?template=does-not-exist")
-        .dispatch()
-        .await;
-    assert_eq!(r.status(), Status::NotFound);
-    let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();
-    assert_eq!(body["code"], "TEMPLATE_NOT_FOUND");
-    assert_eq!(body["status"], 404);
-    assert_eq!(body["requestId"], "req_fake_404");
+async fn pdf_routes_name_the_download_after_the_template() {
+    for path in ["/render/pdf", "/render/stream"] {
+        let (base_url, _seen) = fake_api();
+        let c = client(&base_url).await;
+        let r = c.get(format!("{path}?template=invoice")).dispatch().await;
+        assert_eq!(r.status(), Status::Ok, "{path}");
+        assert_eq!(
+            r.headers().get_one("content-disposition"),
+            Some(r#"inline; filename="invoice.pdf""#),
+            "{path}"
+        );
+    }
 }
 
 /// Thumbnails pass `width` and `format` to the SDK; with neither, the width
@@ -426,7 +454,12 @@ async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
         assert_eq!(r.status(), Status::BadRequest, "{query}");
         assert_eq!(
             r.headers().get_one("content-type"),
-            Some("application/json"),
+            Some("application/json; charset=utf-8"),
+            "{query}"
+        );
+        assert_eq!(
+            r.headers().get_one("cache-control"),
+            Some("private, no-store"),
             "{query}"
         );
         let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();

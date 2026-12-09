@@ -1,8 +1,6 @@
 use poli_page::{ThumbnailFormat, ThumbnailOptions};
 use poli_page_rocket::{DocumentRedirect, PoliPageClient, PoliPageError, PreviewResponse};
 use rocket::http::Status;
-use rocket::request::Request;
-use rocket::response::{self, Responder};
 use rocket::serde::json::Json;
 use rocket::{delete, get, post, State};
 use serde_json::{json, Value};
@@ -42,41 +40,22 @@ const WIDTH_RANGE: std::ops::RangeInclusive<u32> = 64..=1200;
 /// Width used when the query has none.
 const DEFAULT_WIDTH: u32 = 200;
 
-/// What the thumbnails route answers: the SDK's error, or a `400` for a
-/// query parameter out of range (same `{ code, message, status, requestId }`
-/// shape as the SDK's errors).
-pub enum ThumbnailsError {
-    Sdk(PoliPageError),
-    BadRequest(String),
-}
-
-impl From<poli_page::Error> for ThumbnailsError {
-    fn from(e: poli_page::Error) -> Self {
-        Self::Sdk(e.into())
-    }
-}
-
-impl<'r> Responder<'r, 'static> for ThumbnailsError {
-    fn respond_to(self, req: &'r Request<'_>) -> response::Result<'static> {
-        match self {
-            Self::Sdk(e) => e.respond_to(req),
-            Self::BadRequest(message) => {
-                let body = json!({
-                    "code": "VALIDATION_ERROR",
-                    "message": message,
-                    "status": 400,
-                    "requestId": null,
-                });
-                (Status::BadRequest, Json(body)).respond_to(req)
-            }
-        }
-    }
+/// A `400 VALIDATION_ERROR` through the crate's error handler, same as the
+/// API's own validation errors.
+fn bad_request(message: String) -> PoliPageError {
+    PoliPageError(poli_page::Error::BadRequest {
+        status: 400,
+        code: "VALIDATION_ERROR".into(),
+        message,
+        request_id: None,
+        source: None,
+    })
 }
 
 fn thumbnail_options(
     width: Option<&str>,
     format: Option<&str>,
-) -> Result<ThumbnailOptions, ThumbnailsError> {
+) -> Result<ThumbnailOptions, PoliPageError> {
     let width = match width {
         None => DEFAULT_WIDTH,
         Some(w) => w
@@ -84,7 +63,7 @@ fn thumbnail_options(
             .ok()
             .filter(|w| WIDTH_RANGE.contains(w))
             .ok_or_else(|| {
-                ThumbnailsError::BadRequest(format!(
+                bad_request(format!(
                     "width must be an integer from {} to {}",
                     WIDTH_RANGE.start(),
                     WIDTH_RANGE.end()
@@ -96,11 +75,7 @@ fn thumbnail_options(
         Some("png") => Some(ThumbnailFormat::Png),
         Some("jpeg") => Some(ThumbnailFormat::Jpeg),
         Some("webp") => Some(ThumbnailFormat::Webp),
-        Some(_) => {
-            return Err(ThumbnailsError::BadRequest(
-                "format must be png, jpeg or webp".to_owned(),
-            ))
-        }
+        Some(_) => return Err(bad_request("format must be png, jpeg or webp".to_owned())),
     };
     Ok(ThumbnailOptions {
         format,
@@ -114,7 +89,7 @@ pub async fn thumbnails(
     width: Option<&str>,
     format: Option<&str>,
     client: &State<PoliPageClient>,
-) -> Result<Json<Value>, ThumbnailsError> {
+) -> Result<Json<Value>, PoliPageError> {
     let options = thumbnail_options(width, format)?;
     let result = client.documents().thumbnails(id, Some(options)).await?;
     // Thumbnail is Deserialize-only in the SDK; map by hand.

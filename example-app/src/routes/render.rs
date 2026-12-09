@@ -36,8 +36,10 @@ pub async fn pdf(
     params: DemoParams,
     client: &State<PoliPageClient>,
 ) -> Result<PdfResponse, PoliPageError> {
-    let bytes = client.render().pdf(params.input()).await?;
-    Ok(PdfResponse::bytes(bytes).filename("welcome.pdf").inline())
+    let input = params.input();
+    let filename = format!("{}.pdf", input.template);
+    let bytes = client.render().pdf(input).await?;
+    Ok(PdfResponse::bytes(bytes).filename(filename).inline())
 }
 
 #[get("/render/stream?<params..>")]
@@ -45,8 +47,10 @@ pub async fn stream(
     params: DemoParams,
     client: &State<PoliPageClient>,
 ) -> Result<PdfResponse, PoliPageError> {
-    let stream = client.render().pdf_stream(params.input()).await?;
-    Ok(PdfResponse::stream(stream).filename("welcome.pdf").inline())
+    let input = params.input();
+    let filename = format!("{}.pdf", input.template);
+    let stream = client.render().pdf_stream(input).await?;
+    Ok(PdfResponse::stream(stream).filename(filename).inline())
 }
 
 #[derive(Serialize)]
