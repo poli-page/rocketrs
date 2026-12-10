@@ -1,21 +1,18 @@
-use poli_page::{RenderInput, ThumbnailOptions};
+use poli_page::{ThumbnailFormat, ThumbnailOptions};
 use poli_page_rocket::{DocumentRedirect, PoliPageClient, PoliPageError, PreviewResponse};
 use rocket::http::Status;
 use rocket::serde::json::Json;
 use rocket::{delete, get, post, State};
 use serde_json::{json, Value};
 
-#[post("/documents")]
-pub async fn create(client: &State<PoliPageClient>) -> Result<Json<Value>, PoliPageError> {
-    let descriptor = client
-        .render()
-        .document(RenderInput {
-            project: "getting-started".into(),
-            template: "welcome".into(),
-            data: json!({ "name": "SDK Demo" }),
-            ..Default::default()
-        })
-        .await?;
+use super::render::DemoParams;
+
+#[post("/documents?<params..>")]
+pub async fn create(
+    params: DemoParams,
+    client: &State<PoliPageClient>,
+) -> Result<Json<Value>, PoliPageError> {
+    let descriptor = client.render().document(params.input()).await?;
     Ok(Json(json!({
         "documentId": descriptor.document_id,
         "pageCount": descriptor.page_count,
@@ -38,15 +35,63 @@ pub async fn delete(id: &str, client: &State<PoliPageClient>) -> Result<Status, 
     Ok(Status::NoContent)
 }
 
-#[get("/documents/<id>/thumbnails")]
+/// Smallest and largest `width` the thumbnails route accepts.
+const WIDTH_RANGE: std::ops::RangeInclusive<u32> = 64..=1200;
+/// Width used when the query has none.
+const DEFAULT_WIDTH: u32 = 200;
+
+/// A `400 VALIDATION_ERROR` through the crate's error handler, same as the
+/// API's own validation errors.
+fn bad_request(message: String) -> PoliPageError {
+    PoliPageError(poli_page::Error::BadRequest {
+        status: 400,
+        code: "VALIDATION_ERROR".into(),
+        message,
+        request_id: None,
+        source: None,
+    })
+}
+
+fn thumbnail_options(
+    width: Option<&str>,
+    format: Option<&str>,
+) -> Result<ThumbnailOptions, PoliPageError> {
+    let width = match width {
+        None => DEFAULT_WIDTH,
+        Some(w) => w
+            .parse::<u32>()
+            .ok()
+            .filter(|w| WIDTH_RANGE.contains(w))
+            .ok_or_else(|| {
+                bad_request(format!(
+                    "width must be an integer from {} to {}",
+                    WIDTH_RANGE.start(),
+                    WIDTH_RANGE.end()
+                ))
+            })?,
+    };
+    let format = match format {
+        None => None,
+        Some("png") => Some(ThumbnailFormat::Png),
+        Some("jpeg") => Some(ThumbnailFormat::Jpeg),
+        Some("webp") => Some(ThumbnailFormat::Webp),
+        Some(_) => return Err(bad_request("format must be png, jpeg or webp".to_owned())),
+    };
+    Ok(ThumbnailOptions {
+        format,
+        ..ThumbnailOptions::new().width(width)
+    })
+}
+
+#[get("/documents/<id>/thumbnails?<width>&<format>")]
 pub async fn thumbnails(
     id: &str,
+    width: Option<&str>,
+    format: Option<&str>,
     client: &State<PoliPageClient>,
 ) -> Result<Json<Value>, PoliPageError> {
-    let result = client
-        .documents()
-        .thumbnails(id, Some(ThumbnailOptions::new().width(200)))
-        .await?;
+    let options = thumbnail_options(width, format)?;
+    let result = client.documents().thumbnails(id, Some(options)).await?;
     // Thumbnail is Deserialize-only in the SDK; map by hand.
     let value = json!(result
         .into_iter()

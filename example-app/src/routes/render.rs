@@ -1,29 +1,56 @@
 use poli_page::RenderInput;
 use poli_page_rocket::{PdfResponse, PoliPageClient, PoliPageError};
 use rocket::serde::json::Json;
-use rocket::{get, post, State};
+use rocket::{get, post, FromForm, State};
 use serde::Serialize;
 use serde_json::json;
 
-fn input() -> RenderInput {
-    RenderInput {
-        project: "getting-started".into(),
-        template: "welcome".into(),
-        data: json!({ "name": "SDK Demo" }),
-        ..Default::default()
+/// The query parameters every render route reads. A missing or empty
+/// parameter keeps its default: `getting-started`, `welcome`, `SDK Demo`.
+#[derive(FromForm)]
+pub struct DemoParams {
+    project: Option<String>,
+    template: Option<String>,
+    name: Option<String>,
+}
+
+impl DemoParams {
+    /// The SDK input: `{ project, template, data: { name } }`.
+    pub fn input(self) -> RenderInput {
+        let or = |value: Option<String>, default: &str| {
+            value
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| default.to_owned())
+        };
+        RenderInput {
+            project: or(self.project, "getting-started"),
+            template: or(self.template, "welcome"),
+            data: json!({ "name": or(self.name, "SDK Demo") }),
+            ..Default::default()
+        }
     }
 }
 
-#[get("/render/pdf")]
-pub async fn pdf(client: &State<PoliPageClient>) -> Result<PdfResponse, PoliPageError> {
-    let bytes = client.render().pdf(input()).await?;
-    Ok(PdfResponse::bytes(bytes).filename("welcome.pdf").inline())
+#[get("/render/pdf?<params..>")]
+pub async fn pdf(
+    params: DemoParams,
+    client: &State<PoliPageClient>,
+) -> Result<PdfResponse, PoliPageError> {
+    let input = params.input();
+    let filename = format!("{}.pdf", input.template);
+    let bytes = client.render().pdf(input).await?;
+    Ok(PdfResponse::bytes(bytes).filename(filename).inline())
 }
 
-#[get("/render/stream")]
-pub async fn stream(client: &State<PoliPageClient>) -> Result<PdfResponse, PoliPageError> {
-    let stream = client.render().pdf_stream(input()).await?;
-    Ok(PdfResponse::stream(stream).filename("welcome.pdf").inline())
+#[get("/render/stream?<params..>")]
+pub async fn stream(
+    params: DemoParams,
+    client: &State<PoliPageClient>,
+) -> Result<PdfResponse, PoliPageError> {
+    let input = params.input();
+    let filename = format!("{}.pdf", input.template);
+    let stream = client.render().pdf_stream(input).await?;
+    Ok(PdfResponse::stream(stream).filename(filename).inline())
 }
 
 #[derive(Serialize)]
@@ -35,21 +62,14 @@ pub struct RenderFileResult {
 
 /// Demo step 3: `poli_page::render_to_file` — stream the PDF straight to disk,
 /// memory-bounded regardless of size.
-#[post("/render/file")]
-pub async fn file(client: &State<PoliPageClient>) -> Result<Json<RenderFileResult>, PoliPageError> {
+#[post("/render/file?<params..>")]
+pub async fn file(
+    params: DemoParams,
+    client: &State<PoliPageClient>,
+) -> Result<Json<RenderFileResult>, PoliPageError> {
     let path = std::path::Path::new("output").join("welcome.pdf");
 
-    poli_page::render_to_file(
-        client.client(),
-        RenderInput {
-            project: "getting-started".into(),
-            template: "welcome".into(),
-            data: json!({ "name": "SDK Demo" }),
-            ..Default::default()
-        },
-        &path,
-    )
-    .await?;
+    poli_page::render_to_file(client.client(), params.input(), &path).await?;
 
     let size_bytes = tokio::fs::metadata(&path)
         .await
