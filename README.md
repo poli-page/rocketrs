@@ -163,7 +163,7 @@ With the handler off, the responder writes no body: it hands the same status to 
 
 ## Example app
 
-A self-contained Rocket 0.5 binary lives in [`example-app/`](example-app/). It covers the SDK demo steps through nine HTTP routes plus an interactive HTML dashboard at `GET /`, and ships a standalone `render_to_file` binary for SDK demo step 3.
+A self-contained Rocket 0.5 binary lives in [`example-app/`](example-app/). It covers the SDK demo steps through nine HTTP routes plus the demo explorer at `GET /`, and ships a standalone `render_to_file` binary for SDK demo step 3.
 
 ```bash
 cd example-app

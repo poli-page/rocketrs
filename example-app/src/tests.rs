@@ -496,3 +496,142 @@ async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
         );
     }
 }
+
+/// The folder the kit and the manifest are served from.
+const STATIC_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/static");
+
+/// The source of every route file a manifest `code` is copied from.
+const HANDLER_SOURCES: [&str; 3] = [
+    include_str!("routes/render.rs"),
+    include_str!("routes/documents.rs"),
+    include_str!("routes/errors.rs"),
+];
+
+fn manifest() -> Value {
+    let path = format!("{STATIC_DIR}/demo-manifest.json");
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn normalized(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The version `poli-page` is pinned to in the app's `Cargo.lock`.
+fn pinned_poli_page_version() -> String {
+    let lock = include_str!("../Cargo.lock");
+    let package = lock
+        .split("[[package]]")
+        .find(|p| p.contains("name = \"poli-page\"\n"))
+        .unwrap();
+    package
+        .lines()
+        .find_map(|l| l.strip_prefix("version = \""))
+        .unwrap()
+        .trim_end_matches('"')
+        .to_owned()
+}
+
+#[rocket::async_test]
+async fn stored_document_answers_the_id_the_kit_reads() {
+    let (base_url, _seen) = fake_api();
+    let c = client(&base_url).await;
+
+    let r = c.post("/documents?template=invoice").dispatch().await;
+    assert_eq!(r.status(), Status::Ok);
+    let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();
+    // The kit unlocks the document calls from `id` (poli-demo/demo.js).
+    assert_eq!(body["id"], "doc_1");
+    assert_eq!(body["documentId"], "doc_1");
+}
+
+#[rocket::async_test]
+async fn root_answers_the_kit_page_and_the_manifest_is_served() {
+    let (base_url, _seen) = fake_api();
+    let c = client(&base_url).await;
+
+    let r = c.get("/").dispatch().await;
+    assert_eq!(r.status(), Status::Ok);
+    let page = r.into_string().await.unwrap();
+    assert!(page.contains(r#"<base href="/poli-demo/" />"#));
+    assert!(!page.contains("Rocket demo"));
+
+    let r = c.get("/poli-demo/demo.js").dispatch().await;
+    assert_eq!(r.status(), Status::Ok);
+
+    let r = c.get("/demo-manifest.json").dispatch().await;
+    assert_eq!(r.status(), Status::Ok);
+    assert_eq!(r.content_type().unwrap().to_string(), "application/json");
+    let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();
+    assert_eq!(body, manifest());
+}
+
+#[test]
+fn manifest_names_the_app_and_every_route() {
+    let manifest = manifest();
+    assert_eq!(manifest["framework"], "Rocket");
+    assert_eq!(manifest["package"], "poli-page");
+    assert_eq!(manifest["docs"], "https://poli-page.github.io/rocketrs/");
+    let routes: Vec<_> = manifest["calls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            format!(
+                "{} {}",
+                c["method"].as_str().unwrap(),
+                c["route"].as_str().unwrap()
+            )
+        })
+        .collect();
+    assert_eq!(
+        routes,
+        [
+            "GET /render/pdf",
+            "GET /render/stream",
+            "POST /render/file",
+            "POST /documents",
+            "GET /documents/{id}",
+            "GET /documents/{id}/preview",
+            "GET /documents/{id}/thumbnails",
+            "DELETE /documents/{id}",
+            "GET /errors/not-found",
+        ]
+    );
+}
+
+#[test]
+fn manifest_code_is_the_handlers_own_and_version_is_the_pinned_one() {
+    let manifest = manifest();
+    assert_eq!(manifest["version"], pinned_poli_page_version());
+
+    let sources: Vec<_> = HANDLER_SOURCES.iter().map(|s| normalized(s)).collect();
+    for call in manifest["calls"].as_array().unwrap() {
+        let code = normalized(call["code"].as_str().unwrap());
+        assert!(
+            sources.iter().any(|source| source.contains(&code)),
+            "{}: its code is in no handler: {code}",
+            call["id"]
+        );
+    }
+}
+
+#[test]
+fn poli_demo_files_match_their_stamp() {
+    use sha2::{Digest, Sha256};
+
+    let dir = format!("{STATIC_DIR}/poli-demo");
+    let stamp: Value =
+        serde_json::from_str(&std::fs::read_to_string(format!("{dir}/STAMP.json")).unwrap())
+            .unwrap();
+    let files = stamp["files"].as_object().unwrap();
+    assert!(!files.is_empty());
+    for (file, expected) in files {
+        let digest = Sha256::digest(std::fs::read(format!("{dir}/{file}")).unwrap());
+        let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(
+            expected.as_str().unwrap(),
+            hex,
+            "{file} differs from STAMP.json"
+        );
+    }
+}

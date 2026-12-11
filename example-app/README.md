@@ -8,7 +8,7 @@ Self-contained Rocket 0.5 demo for `poli-page-rocket`. Covers every SDK demo ste
 POLI_PAGE_API_KEY=pp_sandbox_...your-key... cargo run --bin example-app
 ```
 
-Then open <http://localhost:8000> — interactive dashboard with one button per SDK feature.
+Then open <http://localhost:8000> — the demo explorer: pick a call, edit its fields, run it and see the handler's SDK call and the result.
 
 Alternatively, put the variables in a `.env` file in the directory you run it from (it is gitignored): `main.rs` calls `dotenvy::from_path(".env")`, so they load automatically. Shell-exported variables always win.
 
@@ -23,12 +23,13 @@ cargo run --bin render_to_file
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/` | Interactive HTML dashboard |
+| GET | `/` | The demo explorer (the shared Poli Page demo page, served from `static/poli-demo/`) |
+| GET | `/demo-manifest.json` | The calls the explorer lists, each with its handler's SDK call |
 | GET | `/render/pdf` | `PdfResponse::bytes` |
 | GET | `/render/stream` | `PdfResponse::stream` |
 | POST | `/render/file` | `Json` `{ path, sizeBytes }` after `poli_page::render_to_file` |
-| POST | `/documents` | `Json` `{ documentId, pageCount, sizeBytes }` after `render.document` |
-| GET | `/documents/<id>` | `DocumentRedirect` (302 → presigned S3 URL) |
+| POST | `/documents` | `Json` `{ id, documentId, pageCount, sizeBytes }` after `render().document` (`id` is the key the demo explorer reads, `documentId` is the same value) |
+| GET | `/documents/<id>` | `DocumentRedirect` (302 → presigned S3 URL; the explorer page fetches it from the browser, where S3's missing CORS headers make it show `Failed`: call it with `curl -L` or open it in a tab) |
 | GET | `/documents/<id>/preview` | `PreviewResponse` |
 | GET | `/documents/<id>/thumbnails` | `Json<Vec<Thumbnail>>`; optional `width` (64 to 1200, default 200) and `format` (`png`, `jpeg`, `webp`), anything else answers `400` JSON |
 | DELETE | `/documents/<id>` | 204 No Content |

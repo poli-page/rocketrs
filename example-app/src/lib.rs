@@ -20,6 +20,7 @@ pub fn app(fairing: PoliPageFairing) -> Rocket<Build> {
             "/",
             rocket::routes![
                 routes::demo::index,
+                routes::demo::manifest,
                 routes::render::pdf,
                 routes::render::stream,
                 routes::render::file,
@@ -31,7 +32,10 @@ pub fn app(fairing: PoliPageFairing) -> Rocket<Build> {
                 routes::errors::not_found,
             ],
         )
-        .mount("/static", FileServer::from(relative!("static")))
+        .mount(
+            "/poli-demo",
+            FileServer::from(relative!("static/poli-demo")),
+        )
 }
 
 /// The app as the binary runs it: the SDK client is configured from
