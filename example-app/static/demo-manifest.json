@@ -1,0 +1,104 @@
+{
+	"framework": "Rocket",
+	"package": "poli-page",
+	"version": "0.17.0",
+	"docs": "https://poli-page.github.io/rocketrs/",
+	"calls": [
+		{
+			"id": "render-pdf",
+			"group": "Render",
+			"label": "Render a PDF",
+			"call": "render().pdf",
+			"method": "GET",
+			"route": "/render/pdf",
+			"fields": ["project", "template", "name"],
+			"code": "let bytes = client.render().pdf(input).await?;"
+		},
+		{
+			"id": "render-stream",
+			"group": "Render",
+			"label": "Stream a PDF",
+			"call": "render().pdf_stream",
+			"method": "GET",
+			"route": "/render/stream",
+			"fields": ["project", "template", "name"],
+			"code": "let stream = client.render().pdf_stream(input).await?;"
+		},
+		{
+			"id": "render-file",
+			"group": "Render",
+			"label": "Render to a file",
+			"call": "render_to_file",
+			"method": "POST",
+			"route": "/render/file",
+			"fields": ["project", "template", "name"],
+			"code": "poli_page::render_to_file(client.client(), params.input(), &path).await?;"
+		},
+		{
+			"id": "documents-store",
+			"group": "Documents",
+			"label": "Store a document",
+			"call": "render().document",
+			"method": "POST",
+			"route": "/documents",
+			"fields": ["project", "template", "name"],
+			"storesDocument": true,
+			"code": "let descriptor = client.render().document(params.input()).await?;"
+		},
+		{
+			"id": "documents-get",
+			"group": "Documents",
+			"label": "Get a document",
+			"call": "documents().get",
+			"method": "GET",
+			"route": "/documents/{id}",
+			"fields": [],
+			"needsDocument": true,
+			"code": "let descriptor = client.documents().get(id).await?;"
+		},
+		{
+			"id": "documents-preview",
+			"group": "Documents",
+			"label": "Preview a document",
+			"call": "documents().preview",
+			"method": "GET",
+			"route": "/documents/{id}/preview",
+			"fields": [],
+			"needsDocument": true,
+			"code": "let result = client.documents().preview(id).await?;"
+		},
+		{
+			"id": "documents-thumbnails",
+			"group": "Documents",
+			"label": "Thumbnails of a document",
+			"call": "documents().thumbnails",
+			"method": "GET",
+			"route": "/documents/{id}/thumbnails",
+			"fields": ["width", "format"],
+			"needsDocument": true,
+			"code": "let result = client.documents().thumbnails(id, Some(options)).await?;"
+		},
+		{
+			"id": "documents-delete",
+			"group": "Documents",
+			"label": "Delete a document",
+			"call": "documents().delete",
+			"method": "DELETE",
+			"route": "/documents/{id}",
+			"fields": [],
+			"needsDocument": true,
+			"deletesDocument": true,
+			"code": "client.documents().delete(id).await?;"
+		},
+		{
+			"id": "errors-not-found",
+			"group": "Errors",
+			"label": "Template not found",
+			"call": "render().pdf",
+			"method": "GET",
+			"route": "/errors/not-found",
+			"fields": [],
+			"code": "client\n    .render()\n    .pdf(RenderInput {\n        project: \"getting-started\".into(),\n        template: \"does-not-exist\".into(),\n        data: json!({}),\n        ..Default::default()\n    })\n    .await?;"
+		}
+	]
+}
