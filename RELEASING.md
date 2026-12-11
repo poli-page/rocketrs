@@ -68,7 +68,7 @@ The protected environment comes first. A workflow that names an environment that
 ## Each release
 
 1. Bump `version` in `Cargo.toml`, and run `cargo check` here and in `example-app/` so both `Cargo.lock` files follow.
-2. Update the version shown in `example-app/static/index.html` (two labels), and the compatibility table in `README.md` when the minor, the MSRV or the Rocket version changes.
+2. Bump `version` in `example-app/static/demo-manifest.json` to the `poli-page` version pinned in `example-app/Cargo.lock` (the test `manifest_code_is_the_handlers_own_and_version_is_the_pinned_one` fails until it matches), and update the compatibility table in `README.md` when the minor, the MSRV or the Rocket version changes.
    For a new minor `X.Y`: require `poli-page = "X.Y"` in `Cargo.toml` and `example-app/Cargo.toml` and run `cargo update -p poli-page` in both directories, pin the API contract's `vX.Y.0` commit in `.github/workflows/ci.yml` and `release.yml`, and check both with `./scripts/check-release-versions.sh X.Y.Z` (it needs `cargo`, `jq` and network access to list the contract's tags).
 3. Move `[Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` in `CHANGELOG.md` and update the compare links. Keep the heading exactly that shape: the workflow checks it and uses the section as the release notes.
 4. Commit `chore: release X.Y.Z` through a PR on `main` and wait for CI to be green.

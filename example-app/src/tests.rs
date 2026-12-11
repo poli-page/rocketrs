@@ -532,6 +532,19 @@ fn pinned_poli_page_version() -> String {
 }
 
 #[rocket::async_test]
+async fn stored_document_answers_the_id_the_kit_reads() {
+    let (base_url, _seen) = fake_api();
+    let c = client(&base_url).await;
+
+    let r = c.post("/documents?template=invoice").dispatch().await;
+    assert_eq!(r.status(), Status::Ok);
+    let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();
+    // The kit unlocks the document calls from `id` (poli-demo/demo.js).
+    assert_eq!(body["id"], "doc_1");
+    assert_eq!(body["documentId"], "doc_1");
+}
+
+#[rocket::async_test]
 async fn root_answers_the_kit_page_and_the_manifest_is_served() {
     let (base_url, _seen) = fake_api();
     let c = client(&base_url).await;

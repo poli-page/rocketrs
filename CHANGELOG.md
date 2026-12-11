@@ -4,6 +4,10 @@ All notable changes to `poli-page-rocket` are documented here. Format follows [K
 
 ## [Unreleased]
 
+### Changed
+
+- Example app: `GET /` serves the shared Poli Page demo explorer, with `GET /demo-manifest.json` for its calls; the kit files move from `/static` to `/poli-demo`. `POST /documents` also answers `id` (same value as `documentId`), the key the explorer reads.
+
 ## [0.17.1] - 2026-12-01
 
 Security release. 0.17.0 was never published to crates.io: its release workflow failed the `cargo deny` advisories check (RUSTSEC-2026-0594), so 0.17.1 is the first published version of the 0.17 line and contains everything in 0.17.0.

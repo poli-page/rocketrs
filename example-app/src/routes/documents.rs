@@ -14,6 +14,8 @@ pub async fn create(
 ) -> Result<Json<Value>, PoliPageError> {
     let descriptor = client.render().document(params.input()).await?;
     Ok(Json(json!({
+        // `id` is the key the demo explorer reads to unlock the stored-document calls.
+        "id": descriptor.document_id,
         "documentId": descriptor.document_id,
         "pageCount": descriptor.page_count,
         "sizeBytes": descriptor.size_bytes,
