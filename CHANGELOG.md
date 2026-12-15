@@ -6,7 +6,7 @@ All notable changes to `poli-page-rocket` are documented here. Format follows [K
 
 ### Changed
 
-- Requires the `poli-page` SDK 0.19 (`poli-page = "0.19"`, that is `>=0.19.0, <0.20.0`), up from 0.17, in the crate and in the example app. The next release of the crate is therefore a 0.19.x.
+- Requires the `poli-page` SDK 0.19 (`poli-page = "0.19"`, that is `>=0.19.0, <0.20.0`), up from 0.17, in the crate and in the example app.
 - Example app: `GET /` serves the shared Poli Page demo explorer, with `GET /demo-manifest.json` for its calls; the kit files move from `/static` to `/poli-demo`. `POST /documents` also answers `id` (same value as `documentId`), the key the explorer reads.
 
 ## [0.17.1] - 2026-12-01
