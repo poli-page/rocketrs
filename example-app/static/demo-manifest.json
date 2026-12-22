@@ -15,6 +15,16 @@
 			"code": "let bytes = client.render().pdf(input).await?;"
 		},
 		{
+			"id": "render-preview",
+			"group": "Render",
+			"label": "Preview as HTML",
+			"call": "render().preview",
+			"method": "GET",
+			"route": "/render/preview",
+			"fields": ["project", "template", "name"],
+			"code": "let result = client.render().preview(params.input()).await?;"
+		},
+		{
 			"id": "render-stream",
 			"group": "Render",
 			"label": "Stream a PDF",
@@ -77,6 +87,28 @@
 			"fields": ["width", "format"],
 			"needsDocument": true,
 			"code": "let result = client.documents().thumbnails(id, Some(options)).await?;"
+		},
+		{
+			"id": "documents-proof",
+			"group": "Documents",
+			"label": "Signed proof of a document",
+			"call": "documents().proof",
+			"method": "GET",
+			"route": "/documents/{id}/proof",
+			"fields": [],
+			"needsDocument": true,
+			"code": "let result = client.documents().proof(id).await?;"
+		},
+		{
+			"id": "documents-verify",
+			"group": "Documents",
+			"label": "Verify a document's hash",
+			"call": "documents().verify",
+			"method": "GET",
+			"route": "/documents/{id}/verify",
+			"fields": [],
+			"needsDocument": true,
+			"code": "let result = client.documents().verify(&sha256).await?;"
 		},
 		{
 			"id": "documents-delete",

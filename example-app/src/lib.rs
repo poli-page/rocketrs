@@ -22,6 +22,7 @@ pub fn app(fairing: PoliPageFairing) -> Rocket<Build> {
                 routes::demo::index,
                 routes::demo::manifest,
                 routes::render::pdf,
+                routes::render::preview,
                 routes::render::stream,
                 routes::render::file,
                 routes::documents::create,
@@ -29,6 +30,9 @@ pub fn app(fairing: PoliPageFairing) -> Rocket<Build> {
                 routes::documents::delete,
                 routes::documents::thumbnails,
                 routes::documents::preview,
+                routes::documents::proof,
+                routes::documents::verify,
+                routes::auth::whoami,
                 routes::errors::not_found,
             ],
         )

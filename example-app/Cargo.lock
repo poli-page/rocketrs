@@ -1128,8 +1128,7 @@ checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
 [[package]]
 name = "poli-page"
 version = "0.19.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "49fa9d03c54db3d7eae9c8fac2617479640c3de8e6b1edd7f596ebd6a3d5da9b"
+source = "git+https://github.com/poli-page/sdk-rust?rev=3a545f30ee49c6a26cbf9f0044861c5bbe86ce13#3a545f30ee49c6a26cbf9f0044861c5bbe86ce13"
 dependencies = [
  "bytes",
  "futures-core",

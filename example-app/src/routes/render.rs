@@ -1,5 +1,5 @@
 use poli_page::RenderInput;
-use poli_page_rocket::{PdfResponse, PoliPageClient, PoliPageError};
+use poli_page_rocket::{PdfResponse, PoliPageClient, PoliPageError, PreviewResponse};
 use rocket::serde::json::Json;
 use rocket::{get, post, FromForm, State};
 use serde::Serialize;
@@ -40,6 +40,15 @@ pub async fn pdf(
     let filename = format!("{}.pdf", input.template);
     let bytes = client.render().pdf(input).await?;
     Ok(PdfResponse::bytes(bytes).filename(filename).inline())
+}
+
+#[get("/render/preview?<params..>")]
+pub async fn preview(
+    params: DemoParams,
+    client: &State<PoliPageClient>,
+) -> Result<PreviewResponse, PoliPageError> {
+    let result = client.render().preview(params.input()).await?;
+    Ok(PreviewResponse::from(result))
 }
 
 #[get("/render/stream?<params..>")]

@@ -116,3 +116,75 @@ pub async fn preview(
     let result = client.documents().preview(id).await?;
     Ok(PreviewResponse::from(result))
 }
+
+#[get("/documents/<id>/proof")]
+pub async fn proof(id: &str, client: &State<PoliPageClient>) -> Result<Json<Value>, PoliPageError> {
+    let result = client.documents().proof(id).await?;
+    let (proof, document, hashes) = (&result.proof, &result.proof.document, &result.proof.hashes);
+    // The proof types are Deserialize-only in the SDK; map by hand.
+    Ok(Json(json!({
+        "jws": result.jws,
+        "proof": {
+            "iss": proof.iss,
+            "iat": proof.iat,
+            "type": proof.proof_type,
+            "version": proof.version,
+            "engineVersion": proof.engine_version,
+            "document": {
+                "id": document.id,
+                "organizationId": document.organization_id,
+                "projectId": document.project_id,
+                "projectSlug": document.project_slug,
+                "templateSlug": document.template_slug,
+                "environment": document.environment,
+                "createdAt": document.created_at,
+                "pageCount": document.page_count,
+                "sizeBytes": document.size_bytes,
+                "format": document.format,
+                "state": document.state,
+            },
+            "hashes": {
+                "pdfSha256": hashes.pdf_sha256,
+                "dataSha256": hashes.data_sha256,
+                "bundleHash": hashes.bundle_hash,
+            },
+        },
+    })))
+}
+
+/// Looks the stored PDF's SHA-256 up among the organization's documents: the
+/// descriptor gives the hash, `documents().verify` finds its matches.
+#[get("/documents/<id>/verify")]
+pub async fn verify(
+    id: &str,
+    client: &State<PoliPageClient>,
+) -> Result<Json<Value>, PoliPageError> {
+    let descriptor = client.documents().get(id).await?;
+    let Some(sha256) = descriptor.sha256 else {
+        // No hash to look up: answer 404 PROOF_NOT_AVAILABLE here, without a
+        // verify call (`verify_without_a_recorded_hash_answers_404_...` in tests.rs).
+        return Err(PoliPageError(poli_page::Error::NotFound {
+            status: 404,
+            code: "PROOF_NOT_AVAILABLE".into(),
+            message: "no hash was recorded for this document".into(),
+            request_id: None,
+            source: None,
+        }));
+    };
+    let result = client.documents().verify(&sha256).await?;
+    let matches: Vec<_> = result
+        .matches
+        .iter()
+        .map(|m| {
+            json!({
+                "documentId": m.document_id,
+                "projectSlug": m.project_slug,
+                "templateSlug": m.template_slug,
+                "environment": m.environment,
+                "createdAt": m.created_at,
+                "state": m.state,
+            })
+        })
+        .collect();
+    Ok(Json(json!({ "sha256": sha256, "matches": matches })))
+}

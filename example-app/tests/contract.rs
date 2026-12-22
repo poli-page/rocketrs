@@ -16,9 +16,9 @@
 //!    defaults, and the fairing's error handler stays on, as in the app.
 //! 3. The case's `request` goes through Rocket's local client, and the app's
 //!    answer (`status`, `location`, `contentType`, `json`) and the recorded
-//!    SDK requests (method, path, `Authorization`, `Idempotency-Key`) are
-//!    compared with the case's `expect`. The answer is compared as the app
-//!    sends it: no `policy.normalizations` apply to it.
+//!    SDK requests (method, path, `Authorization`, `Idempotency-Key`, JSON
+//!    body) are compared with the case's `expect`. The answer is compared as
+//!    the app sends it: no `policy.normalizations` apply to it.
 //!
 //! `kind: "sdk"` cases belong to the SDK and are not run here.
 //!
@@ -111,6 +111,8 @@ struct ExpectedRequest {
     path: String,
     auth: Auth,
     idempotency_key: IdempotencyKey,
+    /// The JSON body the SDK sends.
+    json: Option<Value>,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -289,6 +291,8 @@ struct Recorded {
     path: String,
     authorization: Option<String>,
     idempotency_key: Option<String>,
+    /// The body, when it is JSON.
+    body: Option<Value>,
 }
 
 type Requests = Arc<Mutex<Vec<Recorded>>>;
@@ -403,12 +407,14 @@ async fn read_request(stream: &mut TcpStream, buf: &mut Vec<u8>) -> Option<Recor
         }
         buf.extend_from_slice(&chunk[..n]);
     }
+    let body = serde_json::from_slice(&buf[..length]).ok();
     buf.drain(..length);
     Some(Recorded {
         method,
         path,
         authorization,
         idempotency_key,
+        body,
     })
 }
 
@@ -577,6 +583,14 @@ fn compare_requests(expected: &[ExpectedRequest], requests: &[Recorded]) -> Vec<
                 "requests[{i}].path: expected {}, got {}",
                 want.path, got.path
             ));
+        }
+        if let Some(expected) = &want.json {
+            if got.body.as_ref() != Some(expected) {
+                problems.push(format!(
+                    "requests[{i}].json: expected {expected}, got {:?}",
+                    got.body
+                ));
+            }
         }
         let auth_ok = match want.auth {
             Auth::Bearer => got.authorization.as_deref() == Some(bearer.as_str()),
