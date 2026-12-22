@@ -175,8 +175,8 @@ async fn demo_renders_send_no_version() {
 }
 
 #[rocket::async_test]
-async fn render_preview_and_bad_version_routes_are_gone() {
-    let gone = ["/render/preview", "/errors/bad-version"];
+async fn bad_version_route_is_gone() {
+    let gone = ["/errors/bad-version"];
     let rocket = crate::app(PoliPageFairing::from_env());
     for route in rocket.routes() {
         assert!(
@@ -587,12 +587,15 @@ fn manifest_names_the_app_and_every_route() {
         routes,
         [
             "GET /render/pdf",
+            "GET /render/preview",
             "GET /render/stream",
             "POST /render/file",
             "POST /documents",
             "GET /documents/{id}",
             "GET /documents/{id}/preview",
             "GET /documents/{id}/thumbnails",
+            "GET /documents/{id}/proof",
+            "GET /documents/{id}/verify",
             "DELETE /documents/{id}",
             "GET /errors/not-found",
         ]
