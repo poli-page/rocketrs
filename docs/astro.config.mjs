@@ -11,6 +11,7 @@ import {
 } from './src/preset/index.js';
 import { PROFILES } from './src/preset/profiles.js';
 import { withTheme } from './src/preset/theme/with-theme.js';
+import { rehypeInlineCodeBreaks } from './src/preset/theme/inline-code-breaks.js';
 
 // The preset lives at docs/src/preset/. It's vendored from the
 // sdk-docs-preset reference repo; see docs/src/preset/README.md.
@@ -44,7 +45,10 @@ export default defineConfig({
     },
   },
   markdown: {
-    processor: unified({ remarkPlugins: lint }),
+    // The theme's inline-code breaks, for `.md` and `.mdx` pages: `mdx()` inherits these
+    // rehype plugins. Do not add `rehypePlugins` to `mdx()`: it would replace the list,
+    // and drop the ones Starlight and Expressive Code add to it.
+    processor: unified({ remarkPlugins: lint, rehypePlugins: [rehypeInlineCodeBreaks] }),
   },
   integrations: [
     starlight(
