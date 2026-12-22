@@ -17,9 +17,8 @@
 //! 3. The case's `request` goes through Rocket's local client, and the app's
 //!    answer (`status`, `location`, `contentType`, `json`) and the recorded
 //!    SDK requests (method, path, `Authorization`, `Idempotency-Key`, JSON
-//!    body) are
-//!    compared with the case's `expect`. The answer is compared as the app
-//!    sends it: no `policy.normalizations` apply to it.
+//!    body) are compared with the case's `expect`. The answer is compared as
+//!    the app sends it: no `policy.normalizations` apply to it.
 //!
 //! `kind: "sdk"` cases belong to the SDK and are not run here.
 //!

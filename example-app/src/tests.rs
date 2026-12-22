@@ -19,7 +19,8 @@ struct Seen {
 /// Starts a fake API on a free local port that records what it receives. It
 /// serves `GET /v1/documents/doc_1/preview`,
 /// `POST /v1/documents/doc_1/thumbnails`, `POST /v1/render` when the template
-/// is `invoice` (with `GET /storage/invoice.pdf` as its presigned URL), and
+/// is `invoice` (with `GET /storage/invoice.pdf` as its presigned URL),
+/// `GET /v1/documents/doc_nohash` (a descriptor without `sha256`), and
 /// answers everything else with the API's `404 TEMPLATE_NOT_FOUND` body.
 fn fake_api() -> (String, Arc<Mutex<Vec<Seen>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -75,6 +76,28 @@ fn fake_api() -> (String, Arc<Mutex<Vec<Seen>>>) {
                 ("200 OK", "application/json", descriptor.to_string())
             } else if path == "/storage/invoice.pdf" {
                 ("200 OK", "application/pdf", "%PDF-1.4".to_owned())
+            } else if path == "/v1/documents/doc_nohash" {
+                let descriptor = json!({
+                    "documentId": "doc_nohash",
+                    "organizationId": "org_1",
+                    "projectId": "p_1",
+                    "projectSlug": "getting-started",
+                    "templateId": "t_1",
+                    "templateSlug": "invoice",
+                    "environment": "sandbox",
+                    "apiKeyId": "k_1",
+                    "format": "A4",
+                    "orientation": "portrait",
+                    "locale": "en-US",
+                    "pageCount": 1,
+                    "sizeBytes": 8,
+                    "metadata": {},
+                    "presignedPdfUrl": format!("{origin}/storage/invoice.pdf"),
+                    "expiresAt": "2026-09-29T10:00:22.000Z",
+                    "createdAt": "2026-09-29T09:45:22.000Z",
+                    "diagnostics": [],
+                });
+                ("200 OK", "application/json", descriptor.to_string())
             } else if path == "/v1/documents/doc_1/preview" {
                 ("200 OK", "text/html", "<h1>Stored</h1>".to_owned())
             } else if path == "/v1/documents/doc_1/thumbnails" {
@@ -210,6 +233,23 @@ async fn stored_document_preview_still_works() {
     );
     assert_eq!(r.into_string().await.unwrap(), "<h1>Stored</h1>");
     assert_eq!(seen.lock().unwrap()[0].method, "GET");
+}
+
+#[rocket::async_test]
+async fn verify_without_a_recorded_hash_answers_404_without_calling_verify() {
+    let (base_url, seen) = fake_api();
+    let c = client(&base_url).await;
+
+    let r = c.get("/documents/doc_nohash/verify").dispatch().await;
+    assert_eq!(r.status(), Status::NotFound);
+    let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();
+    assert_eq!(body["code"], "PROOF_NOT_AVAILABLE");
+    assert_eq!(body["status"], 404);
+
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 1, "only the descriptor was fetched");
+    assert_eq!(seen[0].method, "GET");
+    assert_eq!(seen[0].path, "/v1/documents/doc_nohash");
 }
 
 /// Starts a fake API whose render succeeds and whose presigned storage URL

@@ -161,7 +161,8 @@ pub async fn verify(
 ) -> Result<Json<Value>, PoliPageError> {
     let descriptor = client.documents().get(id).await?;
     let Some(sha256) = descriptor.sha256 else {
-        // The same answer the proof route gets for a document without a hash.
+        // No hash to look up: answer 404 PROOF_NOT_AVAILABLE here, without a
+        // verify call (`verify_without_a_recorded_hash_answers_404_...` in tests.rs).
         return Err(PoliPageError(poli_page::Error::NotFound {
             status: 404,
             code: "PROOF_NOT_AVAILABLE".into(),
