@@ -6,6 +6,7 @@
   "scripts": {
     "prebuild": "node src/preset/theme/check-stamp.mjs",
     "build": "astro build",
+    "postbuild": "node check-output.mjs",
     "dev": "astro dev",
     "preview": "astro preview"
   },
