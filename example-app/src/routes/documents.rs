@@ -13,12 +13,30 @@ pub async fn create(
     client: &State<PoliPageClient>,
 ) -> Result<Json<Value>, PoliPageError> {
     let descriptor = client.render().document(params.input()).await?;
+    // The descriptor is Deserialize-only in the SDK; map by hand.
     Ok(Json(json!({
         // `id` is the key the demo explorer reads to unlock the stored-document calls.
         "id": descriptor.document_id,
         "documentId": descriptor.document_id,
+        "organizationId": descriptor.organization_id,
+        "projectId": descriptor.project_id,
+        "projectSlug": descriptor.project_slug,
+        "templateId": descriptor.template_id,
+        "templateSlug": descriptor.template_slug,
+        "environment": descriptor.environment,
+        "apiKeyId": descriptor.api_key_id,
+        "format": descriptor.format,
+        "orientation": descriptor.orientation,
+        "locale": descriptor.locale,
         "pageCount": descriptor.page_count,
         "sizeBytes": descriptor.size_bytes,
+        "sha256": descriptor.sha256,
+        "createdAt": descriptor.created_at,
+        "metadata": descriptor.metadata,
+        "presignedPdfUrl": descriptor.presigned_pdf_url,
+        "expiresAt": descriptor.expires_at,
+        "deleteAfter": descriptor.delete_after,
+        "storage": descriptor.storage,
     })))
 }
 
@@ -186,5 +204,5 @@ pub async fn verify(
             })
         })
         .collect();
-    Ok(Json(json!({ "sha256": sha256, "matches": matches })))
+    Ok(Json(json!({ "matches": matches })))
 }

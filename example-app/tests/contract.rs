@@ -15,22 +15,21 @@
 //!    the server as `base_url`. The SDK's retry settings stay at their
 //!    defaults, and the fairing's error handler stays on, as in the app.
 //! 3. The case's `request` goes through Rocket's local client, and the app's
-//!    answer (`status`, `location`, `contentType`, `json`) and the recorded
-//!    SDK requests (method, path, `Authorization`, `Idempotency-Key`, JSON
-//!    body) are compared with the case's `expect`. The answer is compared as
-//!    the app sends it: no `policy.normalizations` apply to it.
+//!    answer (`status`, `location`, `contentType`, and the body as `json`,
+//!    `text` or `base64`) and the recorded SDK requests (method, path,
+//!    `Authorization`, `Idempotency-Key`, JSON body) are compared with the
+//!    case's `expect`. The answer is compared as the app sends it: no
+//!    `policy.normalizations` apply to it.
 //!
 //! `kind: "sdk"` cases belong to the SDK and are not run here.
 //!
-//! `tests/contract-skip.json` maps the case ids allowed to fail to the reason.
-//! A listed case that passes, or a listed id that is not an `impl` case of
-//! the contract, fails the run.
+//! Every `impl` case must pass: a full run fails unless the ids that passed
+//! are all the contract's `impl` ids.
 //!
 //! Locally: `POLI_CONTRACT=/path/to/contract.json cargo test --test contract`
-//! from `example-app/`. Without it the suite is skipped, except when `CI` is
-//! set, where a missing contract is an error.
+//! from `example-app/`. A missing `POLI_CONTRACT` is an error.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -42,12 +41,12 @@ use rocket::config::LogLevel;
 use rocket::http::Method;
 use rocket::local::asynchronous::Client;
 use serde::Deserialize;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 /// The contract layout this file reads.
-const KNOWN_FORMAT_VERSION: u64 = 2;
+const KNOWN_FORMAT_VERSION: u64 = 4;
 
 /// The app's API key: an environment key, `pp_sandbox_` + 32 hex.
 const TEST_API_KEY: &str = "pp_sandbox_0123456789abcdef0123456789abcdef";
@@ -55,10 +54,8 @@ const TEST_API_KEY: &str = "pp_sandbox_0123456789abcdef0123456789abcdef";
 /// No case comes near this; it only turns a stuck case into a failure.
 const CASE_TIMEOUT: Duration = Duration::from_mins(1);
 
-const SKIP_LIST: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/contract-skip.json");
-
 // ---------------------------------------------------------------------------
-// Contract format 2 (README of poli-page/api-contract)
+// Contract format 4 (README of poli-page/api-contract)
 // ---------------------------------------------------------------------------
 
 #[derive(Deserialize)]
@@ -101,6 +98,10 @@ struct Expect {
     location: Option<String>,
     content_type: Option<String>,
     json: Option<Value>,
+    /// The body, compared exactly.
+    text: Option<String>,
+    /// The body, compared byte for byte.
+    base64: Option<String>,
     requests: Option<Vec<ExpectedRequest>>,
 }
 
@@ -142,24 +143,6 @@ fn load_contract(path: &str) -> Result<Contract, String> {
         ));
     }
     serde_json::from_value(raw).map_err(|e| format!("{path}: unexpected contract shape: {e}"))
-}
-
-fn load_skip_list() -> Result<BTreeMap<String, String>, String> {
-    let text =
-        std::fs::read_to_string(SKIP_LIST).map_err(|e| format!("cannot read {SKIP_LIST}: {e}"))?;
-    let raw: Map<String, Value> = serde_json::from_str(&text).map_err(|e| {
-        format!("tests/contract-skip.json must be an object of case id to reason: {e}")
-    })?;
-    let mut skip = BTreeMap::new();
-    for (id, reason) in raw {
-        match reason.as_str() {
-            Some(reason) if !reason.trim().is_empty() => {
-                skip.insert(id, reason.to_owned());
-            }
-            _ => return Err(format!("tests/contract-skip.json: \"{id}\" needs a reason")),
-        }
-    }
-    Ok(skip)
 }
 
 // ---------------------------------------------------------------------------
@@ -213,6 +196,12 @@ fn substitute(value: &Value, mock: &str) -> Result<Value, String> {
 // ---------------------------------------------------------------------------
 // Mock server
 // ---------------------------------------------------------------------------
+
+fn decode_base64(text: &str) -> Result<Vec<u8>, String> {
+    base64::engine::general_purpose::STANDARD
+        .decode(text)
+        .map_err(|e| format!("invalid base64 body: {e}"))
+}
 
 enum Step {
     Answer {
@@ -271,9 +260,7 @@ fn parse_step(raw: &Value) -> Result<Step, String> {
             .as_bytes()
             .to_vec()
     } else if let Some(v) = obj.get("base64") {
-        base64::engine::general_purpose::STANDARD
-            .decode(v.as_str().ok_or("base64 must be a string")?)
-            .map_err(|e| format!("invalid base64 body: {e}"))?
+        decode_base64(v.as_str().ok_or("base64 must be a string")?)?
     } else {
         Vec::new()
     };
@@ -550,6 +537,25 @@ fn compare(
             }
         }
     }
+    if let Some(text) = &expect.text {
+        if answer.body != text.as_bytes() {
+            problems.push(format!(
+                "text: expected {text:?}, got {:?}",
+                String::from_utf8_lossy(&answer.body)
+            ));
+        }
+    }
+    if let Some(base64) = &expect.base64 {
+        match decode_base64(base64) {
+            Err(e) => problems.push(e),
+            Ok(bytes) if answer.body != bytes => problems.push(format!(
+                "base64: expected {:?}, got {:?}",
+                String::from_utf8_lossy(&bytes),
+                String::from_utf8_lossy(&answer.body)
+            )),
+            Ok(_) => {}
+        }
+    }
     if let Some(expected) = &expect.requests {
         problems.extend(compare_requests(expected, requests));
     }
@@ -681,37 +687,77 @@ fn failing(name: &str, message: String) -> Trial {
     Trial::test(name, move || Err(Failed::from(message)))
 }
 
-fn trials() -> Vec<Trial> {
+/// Case ids: those that must pass, or those that did.
+type Ids = BTreeSet<String>;
+
+/// The required ids a full run did not see pass. A filtered, listed or
+/// benchmark run leaves cases out on purpose, so none is missing from it.
+fn not_passed<'a>(
+    required: &'a Ids,
+    passed: &Ids,
+    args: &Arguments,
+    filtered_out: u64,
+) -> Vec<&'a String> {
+    if filtered_out > 0 || args.list || args.bench {
+        return Vec::new();
+    }
+    required.iter().filter(|id| !passed.contains(*id)).collect()
+}
+
+/// `not_passed` only reports something once a required case is left out,
+/// which the suite as it is never does.
+fn full_run_needs_every_required_id() -> Result<(), String> {
+    let ids = |names: &[&str]| names.iter().map(|&n| n.to_owned()).collect::<Ids>();
+    let full = Arguments::default();
+    let list = Arguments {
+        list: true,
+        ..Arguments::default()
+    };
+    let bench = Arguments {
+        bench: true,
+        ..Arguments::default()
+    };
+    let required = ids(&["a", "b"]);
+    // (args, filtered out, passed, missing)
+    let table: [(&Arguments, u64, &[&str], &[&str]); 5] = [
+        (&full, 0, &["a"], &["b"]),
+        (&full, 0, &["a", "b"], &[]),
+        (&full, 1, &["a"], &[]),
+        (&list, 0, &[], &[]),
+        (&bench, 0, &[], &[]),
+    ];
+    for (row, (args, filtered_out, passed, want)) in table.into_iter().enumerate() {
+        let passed = ids(passed);
+        let got = not_passed(&required, &passed, args, filtered_out);
+        if got != want {
+            return Err(format!("row {row}: missing {got:?}, not {want:?}"));
+        }
+    }
+    Ok(())
+}
+
+/// The tests, and the case ids that must all be in `passed` once they ran.
+fn trials(passed: &Arc<Mutex<Ids>>) -> (Vec<Trial>, Ids) {
+    let mut required = Ids::new();
     let Some(path) = std::env::var("POLI_CONTRACT")
         .ok()
         .filter(|p| !p.is_empty())
     else {
-        if std::env::var("CI").is_ok_and(|v| !v.is_empty()) {
-            return vec![failing(
-                "api_contract::poli_contract_is_set",
-                "POLI_CONTRACT is not set: in CI the \"API contract\" step must provide \
-                 contract.json (poli-page/api-contract action, output `path`)"
-                    .into(),
-            )];
-        }
-        return vec![Trial::test(
-            "api_contract (skipped: set POLI_CONTRACT to a contract.json path)",
-            || Ok(()),
-        )
-        .with_ignored_flag(true)];
+        let missing = failing(
+            "api_contract::poli_contract_is_set",
+            "POLI_CONTRACT is not set: give it the path of the contract.json of the commit \
+             api-contract.pin names (CI: the \"API contract\" step, output `path`)"
+                .into(),
+        );
+        return (vec![missing], required);
     };
     let contract = match load_contract(&path) {
         Ok(c) => c,
-        Err(e) => return vec![failing("api_contract::load", e)],
-    };
-    let skip = match load_skip_list() {
-        Ok(s) => s,
-        Err(e) => return vec![failing("api_contract::skip_list", e)],
+        Err(e) => return (vec![failing("api_contract::load", e)], required),
     };
     let error_body = Arc::new(contract.policy.impl_error_body);
 
     let mut trials = Vec::new();
-    let mut ids: Vec<String> = Vec::new();
     let mut unknown_kinds = Vec::new();
     for raw in contract.cases {
         let kind = raw["kind"].as_str().unwrap_or("<none>").to_owned();
@@ -724,33 +770,25 @@ fn trials() -> Vec<Trial> {
                 continue;
             }
         }
-        ids.push(id.clone());
+        required.insert(id.clone());
         // Any placeholder anywhere in the case must be one the contract defines.
         if let Err(e) = substitute(&raw, "http://127.0.0.1:1") {
             trials.push(failing(&id, e));
             continue;
         }
         let error_body = Arc::clone(&error_body);
-        match skip.get(&id).cloned() {
-            None => trials.push(Trial::test(&id, move || {
-                run_case_blocking(&raw, &error_body).map_err(Failed::from)
-            })),
-            Some(reason) => {
-                let id2 = id.clone();
-                trials.push(
-                    Trial::test(&id, move || match run_case_blocking(&raw, &error_body) {
-                        Ok(()) => Err(Failed::from(format!(
-                            "{id2} passes now: remove it from tests/contract-skip.json"
-                        ))),
-                        Err(_) => Ok(()),
-                    })
-                    .with_kind(format!("expected to fail: {reason}")),
-                );
-            }
-        }
+        let (passed, passed_id) = (Arc::clone(passed), id.clone());
+        trials.push(Trial::test(&id, move || {
+            run_case_blocking(&raw, &error_body)?;
+            passed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(passed_id);
+            Ok(())
+        }));
     }
 
-    let impl_count = ids.len();
+    let impl_count = required.len();
     trials.push(Trial::test(
         "api_contract::has_impl_cases_and_known_kinds",
         move || {
@@ -767,24 +805,27 @@ fn trials() -> Vec<Trial> {
         },
     ));
     trials.push(Trial::test(
-        "api_contract::skip_list_ids_exist",
-        move || {
-            let stale: Vec<&String> = skip.keys().filter(|id| !ids.contains(id)).collect();
-            if stale.is_empty() {
-                Ok(())
-            } else {
-                Err(format!(
-                    "ids that are not impl cases of the contract, remove them from \
-                 tests/contract-skip.json: {stale:?}"
-                )
-                .into())
-            }
-        },
+        "api_contract::a_full_run_needs_every_required_id",
+        || full_run_needs_every_required_id().map_err(Failed::from),
     ));
-    trials
+    (trials, required)
 }
 
 fn main() {
     let args = Arguments::from_args();
-    libtest_mimic::run(&args, trials()).exit();
+    let passed = Arc::default();
+    let (trials, required) = trials(&passed);
+    let conclusion = libtest_mimic::run(&args, trials);
+    let passed = passed.lock().unwrap_or_else(PoisonError::into_inner);
+    let missing = not_passed(&required, &passed, &args, conclusion.num_filtered_out);
+    if !missing.is_empty() {
+        eprintln!(
+            "{} of the {} impl cases did not pass: {missing:?}",
+            missing.len(),
+            required.len()
+        );
+        // libtest's exit code for a failed run.
+        std::process::exit(101);
+    }
+    conclusion.exit();
 }

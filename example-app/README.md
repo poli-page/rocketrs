@@ -29,12 +29,12 @@ cargo run --bin render_to_file
 | GET | `/render/preview` | `PreviewResponse` after `render().preview` (HTML, nothing stored) |
 | GET | `/render/stream` | `PdfResponse::stream` |
 | POST | `/render/file` | `Json` `{ path, sizeBytes }` after `poli_page::render_to_file` |
-| POST | `/documents` | `Json` `{ id, documentId, pageCount, sizeBytes }` after `render().document` (`id` is the key the demo explorer reads, `documentId` is the same value) |
+| POST | `/documents` | `Json`: the descriptor's fields (`documentId`, `pageCount`, `sizeBytes`, `presignedPdfUrl`, …) and `id` after `render().document` (`id` is the key the demo explorer reads, the same value as `documentId`) |
 | GET | `/documents/<id>` | `DocumentRedirect` (302 → presigned S3 URL; the explorer page fetches it from the browser, where S3's missing CORS headers make it show `Failed`: call it with `curl -L` or open it in a tab) |
 | GET | `/documents/<id>/preview` | `PreviewResponse` |
 | GET | `/documents/<id>/thumbnails` | `Json<Vec<Thumbnail>>`; optional `width` (64 to 1200, default 200) and `format` (`png`, `jpeg`, `webp`), anything else answers `400` JSON |
 | GET | `/documents/<id>/proof` | `Json` `{ jws, proof }` after `documents().proof` (the signed proof of the stored PDF) |
-| GET | `/documents/<id>/verify` | `Json` `{ sha256, matches }`: the document's hash from `documents().get`, looked up with `documents().verify` |
+| GET | `/documents/<id>/verify` | `Json` `{ matches }`: the document's hash from `documents().get`, looked up with `documents().verify` |
 | GET | `/me` | `Json` `{ auth, key, org }` after `auth.whoami` (never the key's secret) |
 | DELETE | `/documents/<id>` | 204 No Content |
 | GET | `/errors/not-found` | Renders template `does-not-exist`; the crate's error handler answers `404` with the SDK error's `to_payload()`: `{ code: "TEMPLATE_NOT_FOUND", message, status: 404, requestId }` |
@@ -43,4 +43,4 @@ The five render routes (`/render/pdf`, `/render/preview`, `/render/stream`, `/re
 
 ## Tests
 
-`cargo test` runs the route tests (`src/tests.rs`) and the API contract's `impl` cases (`tests/contract.rs`), which mount these routes with the SDK pointed at a local mock server. The contract cases need `POLI_CONTRACT=<path to contract.json>`; without it they are skipped (see the crate README, "Contract tests").
+`cargo test` runs the route tests (`src/tests.rs`) and the API contract's `impl` cases (`tests/contract.rs`), which mount these routes with the SDK pointed at a local mock server. The contract cases need `POLI_CONTRACT=<path to contract.json>`; without it `cargo test` fails (see the crate README, "Contract tests").

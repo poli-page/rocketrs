@@ -571,6 +571,21 @@ fn pinned_poli_page_version() -> String {
         .to_owned()
 }
 
+#[test]
+fn sdk_pin_names_the_commit_both_lockfiles_build() {
+    let source = format!("#{}\"", include_str!("../../sdk.pin").trim());
+    for lock in [
+        include_str!("../Cargo.lock"),
+        include_str!("../../Cargo.lock"),
+    ] {
+        let package = lock
+            .split("[[package]]")
+            .find(|p| p.contains("name = \"poli-page\"\n"))
+            .unwrap();
+        assert!(package.contains(&source), "not {source}: {package}");
+    }
+}
+
 #[rocket::async_test]
 async fn stored_document_answers_the_id_the_kit_reads() {
     let (base_url, _seen) = fake_api();
