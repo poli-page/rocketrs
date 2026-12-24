@@ -4,7 +4,6 @@
 //! same routes with [`app`] and a fairing whose SDK client points at a
 //! local fake of the API.
 
-// region: app
 use poli_page_rocket::PoliPageFairing;
 use rocket::fs::{relative, FileServer};
 use rocket::{Build, Rocket};
@@ -49,7 +48,6 @@ pub fn app(fairing: PoliPageFairing) -> Rocket<Build> {
 pub fn rocket() -> Rocket<Build> {
     app(PoliPageFairing::from_env())
 }
-// endregion: app
 
 // region: builder
 /// A fairing configured in code instead of from the `POLI_PAGE_*` variables,

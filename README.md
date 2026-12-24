@@ -40,7 +40,7 @@ You attach a fairing, the SDK client lands in Rocket's managed state, and your r
 ## Install
 
 ```bash
-cargo add poli-page-rocket poli-page@0.17 rocket
+cargo add poli-page-rocket poli-page@0.17 rocket serde_json
 ```
 
 Set the API key before booting Rocket. Grab one from the [Poli Page dashboard](https://app.poli.page/settings/api-keys). A key is `pp_{environment}_{32 lowercase hex}` and belongs to one environment of your organization, which decides how its renders are treated ("Counted" means the render counts toward the organization's monthly PDF quota):
@@ -62,102 +62,32 @@ The crate reads from `std::env` only. The example app loads a `.env` file via [`
 
 ## Quick start
 
-These are the [example app](example-app/)'s own lines, which the API contract tests run. `GET /render/pdf` takes the client from managed state and returns a `PdfResponse`:
+This is a whole `src/main.rs`: the example app's [`quick_start`](example-app/src/bin/quick_start.rs) binary, which CI compiles. `GET /render/pdf` takes the client from managed state and returns a `PdfResponse`:
 
-<!-- snippet: example-app/src/routes/render.rs#render-pdf -->
+<!-- snippet: example-app/src/bin/quick_start.rs#quick-start -->
 ```rust
 use poli_page::RenderInput;
-use poli_page_rocket::{PdfResponse, PoliPageClient, PoliPageError, PreviewResponse};
-use rocket::serde::json::Json;
-use rocket::{get, post, FromForm, State};
-use serde::Serialize;
+use poli_page_rocket::{PdfResponse, PoliPageClient, PoliPageError, PoliPageFairing};
+use rocket::{get, State};
 use serde_json::json;
 
-/// The query parameters every render route reads. A missing or empty
-/// parameter keeps its default: `getting-started`, `welcome`, `SDK Demo`.
-#[derive(FromForm)]
-pub struct DemoParams {
-    project: Option<String>,
-    template: Option<String>,
-    name: Option<String>,
-}
-
-impl DemoParams {
-    /// The SDK input: `{ project, template, data: { name } }`.
-    pub fn input(self) -> RenderInput {
-        let or = |value: Option<String>, default: &str| {
-            value
-                .filter(|v| !v.is_empty())
-                .unwrap_or_else(|| default.to_owned())
-        };
-        RenderInput {
-            project: or(self.project, "getting-started"),
-            template: or(self.template, "welcome"),
-            data: json!({ "name": or(self.name, "SDK Demo") }),
-            ..Default::default()
-        }
-    }
-}
-
-#[get("/render/pdf?<params..>")]
-pub async fn pdf(
-    params: DemoParams,
-    client: &State<PoliPageClient>,
-) -> Result<PdfResponse, PoliPageError> {
-    let input = params.input();
-    let filename = format!("{}.pdf", input.template);
+#[get("/render/pdf")]
+async fn pdf(client: &State<PoliPageClient>) -> Result<PdfResponse, PoliPageError> {
+    let input = RenderInput {
+        project: "getting-started".into(),
+        template: "welcome".into(),
+        data: json!({ "name": "SDK Demo" }),
+        ..Default::default()
+    };
     let bytes = client.render().pdf(input).await?;
-    Ok(PdfResponse::bytes(bytes).filename(filename).inline())
+    Ok(PdfResponse::bytes(bytes).filename("welcome.pdf").inline())
 }
-```
 
-The app attaches the fairing and mounts its routes. Its `main.rs` launches `rocket()`; in your own crate, `#[rocket::launch]` on that function does the same:
-
-<!-- snippet: example-app/src/lib.rs#app -->
-```rust
-use poli_page_rocket::PoliPageFairing;
-use rocket::fs::{relative, FileServer};
-use rocket::{Build, Rocket};
-
-pub mod routes;
-
-/// The demo app: every route, mounted on a Rocket that `fairing` gives its
-/// SDK client. The fairing's error handler answers the routes' SDK errors.
-#[must_use]
-pub fn app(fairing: PoliPageFairing) -> Rocket<Build> {
+#[rocket::launch]
+fn rocket() -> _ {
     rocket::build()
-        .attach(fairing)
-        .mount(
-            "/",
-            rocket::routes![
-                routes::demo::index,
-                routes::demo::manifest,
-                routes::render::pdf,
-                routes::render::preview,
-                routes::render::stream,
-                routes::render::file,
-                routes::documents::create,
-                routes::documents::get,
-                routes::documents::delete,
-                routes::documents::thumbnails,
-                routes::documents::preview,
-                routes::documents::proof,
-                routes::documents::verify,
-                routes::auth::whoami,
-                routes::errors::not_found,
-            ],
-        )
-        .mount(
-            "/poli-demo",
-            FileServer::from(relative!("static/poli-demo")),
-        )
-}
-
-/// The app as the binary runs it: the SDK client is configured from
-/// `POLI_PAGE_API_KEY` and the other `POLI_PAGE_*` variables.
-#[must_use]
-pub fn rocket() -> Rocket<Build> {
-    app(PoliPageFairing::from_env())
+        .attach(PoliPageFairing::from_env())
+        .mount("/", rocket::routes![pdf])
 }
 ```
 
@@ -316,7 +246,7 @@ Every `impl` case must pass, and the suite fails without `POLI_CONTRACT`.
 
 The same suite checks that the calls of `example-app/static/demo-manifest.json` are the contract's demo routes (`implDemo`), plus `POST /render/file` and `GET /errors/not-found`, no more and no less. It downloads the contract repository's `check-consumer.py` at the commit `api-contract.pin` names, so it needs `curl`, `python3` and network access.
 
-It also runs `check-consumer.py docs`, which fails when this README or the docs site leaves out a demo route, or when `api-contract.pin` moved since the last release with no "Unreleased" entry in the CHANGELOG. It reads the release tags, so it needs a full clone (CI fetches the history itself).
+It also runs `check-consumer.py docs`, which fails when this README or the docs site leaves out a demo route, or when `api-contract.pin` moved since the last release with no CHANGELOG entry above that release (under "Unreleased", or in the new version's section of a release PR). It reads the release tags, so it needs a full clone (CI fetches the history itself).
 
 The docs pages render regions of the example app (`// region: <name>`), and the Rust blocks of this README are copies of them, each under a `<!-- snippet: <file>#<name> -->` comment. `cargo test` in `example-app/` fails when a copy is stale: paste the region again.
 

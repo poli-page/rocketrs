@@ -19,7 +19,7 @@ CI tests the crate on Rust stable, beta and `1.93`.
 ## Install the crates
 
 ```bash
-cargo add poli-page-rocket poli-page@0.17 rocket
+cargo add poli-page-rocket poli-page@0.17 rocket serde_json
 ```
 
 ## Set your API key
@@ -47,9 +47,9 @@ The crate reads from `std::env` only. It does not load a `.env` file: your appli
 
 ## Example
 
-The [example app](https://github.com/poli-page/rocketrs/tree/main/example-app) attaches the fairing this way: `app` takes any fairing and mounts the routes, and `rocket` passes it `PoliPageFairing::from_env()`. In your own crate, `#[rocket::launch]` on that function launches it.
+A whole `src/main.rs` with the fairing attached and one route, the [example app](https://github.com/poli-page/rocketrs/tree/main/example-app)'s `quick_start` binary:
 
-<Snippet from="example-app/src/lib.rs#app" />
+<Snippet from="example-app/src/bin/quick_start.rs#quick-start" />
 
 ## See also
 

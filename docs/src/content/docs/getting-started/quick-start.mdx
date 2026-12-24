@@ -39,13 +39,9 @@ Next to its demo explorer at `GET /`, the [example app](https://github.com/poli-
 
 ## Example
 
-`GET /render/pdf` of the [example app](https://github.com/poli-page/rocketrs/tree/main/example-app), which the API contract tests run:
+This is a whole `src/main.rs`: the [example app](https://github.com/poli-page/rocketrs/tree/main/example-app)'s `quick_start` binary, which CI compiles.
 
-<Snippet from="example-app/src/routes/render.rs#render-pdf" />
-
-The app attaches the fairing and mounts its routes. Its `main.rs` launches `rocket()`; in your own crate, `#[rocket::launch]` on that function does the same:
-
-<Snippet from="example-app/src/lib.rs#app" />
+<Snippet from="example-app/src/bin/quick_start.rs#quick-start" />
 
 ## See also
 
