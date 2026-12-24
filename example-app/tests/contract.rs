@@ -1,9 +1,9 @@
 //! Conformance of the example app with the Poli Page API contract
 //! (<https://github.com/poli-page/api-contract>), its `kind: "impl"` cases.
 //!
-//! CI copies the pinned `contract.json` with the `poli-page/api-contract`
-//! action and sets `POLI_CONTRACT` to its path. Every `impl` case runs as its
-//! own test, named by the case id:
+//! CI downloads `contract.json` at the commit `api-contract.pin` names and
+//! sets `POLI_CONTRACT` to its path. Every `impl` case runs as its own test,
+//! named by the case id:
 //!
 //! 1. A local HTTP/1.1 server on `127.0.0.1:0` answers the case's `responses`
 //!    in order (`drop` closes the connection without an answer, `hang` never

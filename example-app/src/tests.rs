@@ -571,9 +571,37 @@ fn pinned_poli_page_version() -> String {
         .to_owned()
 }
 
+/// Whether a lockfile's `poli-page` entry agrees with the `sdk.pin` commit.
+/// A release takes the SDK from crates.io (scripts/check-release-versions.sh):
+/// there is no commit to compare then.
+fn agrees_with_sdk_pin(package: &str, pin: &str) -> bool {
+    package.contains(&format!("#{pin}\"")) || package.contains("source = \"registry+")
+}
+
+#[test]
+fn only_a_git_sdk_is_held_to_sdk_pin() {
+    for (source, agrees) in [
+        (
+            "git+https://github.com/poli-page/sdk-rust?rev=abc#abc",
+            true,
+        ),
+        (
+            "git+https://github.com/poli-page/sdk-rust?rev=def#def",
+            false,
+        ),
+        (
+            "registry+https://github.com/rust-lang/crates.io-index",
+            true,
+        ),
+    ] {
+        let package = format!("source = \"{source}\"\n");
+        assert_eq!(agrees_with_sdk_pin(&package, "abc"), agrees, "{source}");
+    }
+}
+
 #[test]
 fn sdk_pin_names_the_commit_both_lockfiles_build() {
-    let source = format!("#{}\"", include_str!("../../sdk.pin").trim());
+    let pin = include_str!("../../sdk.pin").trim();
     for lock in [
         include_str!("../Cargo.lock"),
         include_str!("../../Cargo.lock"),
@@ -582,7 +610,7 @@ fn sdk_pin_names_the_commit_both_lockfiles_build() {
             .split("[[package]]")
             .find(|p| p.contains("name = \"poli-page\"\n"))
             .unwrap();
-        assert!(package.contains(&source), "not {source}: {package}");
+        assert!(agrees_with_sdk_pin(package, pin), "not {pin}: {package}");
     }
 }
 

@@ -37,6 +37,7 @@ pub async fn create(
         "expiresAt": descriptor.expires_at,
         "deleteAfter": descriptor.delete_after,
         "storage": descriptor.storage,
+        "diagnostics": descriptor.diagnostics,
     })))
 }
 
