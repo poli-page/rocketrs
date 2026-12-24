@@ -703,7 +703,7 @@ fn demo_manifest_lists_the_demo_routes() -> Result<(), String> {
         "https://raw.githubusercontent.com/poli-page/api-contract/{commit}/check-consumer.py"
     );
     let curl = Command::new("curl")
-        .args(["-fsSL", "--retry", "3", "-o"])
+        .args(["-fsSL", "--retry", "3", "--max-time", "60", "-o"])
         .arg(&script)
         .arg(&url)
         .status()
