@@ -1,3 +1,4 @@
+// region: not-found
 use poli_page::RenderInput;
 use poli_page_rocket::{PoliPageClient, PoliPageError};
 use rocket::{get, State};
@@ -20,3 +21,4 @@ pub async fn not_found(client: &State<PoliPageClient>) -> Result<&'static str, P
         .await?;
     Ok("unreachable")
 }
+// endregion: not-found

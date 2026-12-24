@@ -3,6 +3,8 @@ title: Quick start
 description: Attach PoliPageFairing, take the client from managed state and return a PDF from a Rocket route.
 ---
 
+import Snippet from '../../../components/Snippet.astro';
+
 This page takes you from an attached fairing to a route that renders a Poli Page template and answers with the PDF.
 
 ## Attach the fairing
@@ -15,34 +17,31 @@ A route takes `&State<PoliPageClient>`, calls the SDK through `client.render()`,
 
 The `getting-started` project and its `welcome` template exist in every organization's sandbox, so the example below works with a `pp_sandbox_…` key and no setup. Replace them with your own project and template when you have them.
 
+## The example app's routes
+
+Next to its demo explorer at `GET /`, the [example app](https://github.com/poli-page/rocketrs/tree/main/example-app) serves these routes:
+
+| Method | Path | SDK call |
+| --- | --- | --- |
+| `GET` | `/render/pdf` | `render().pdf` |
+| `GET` | `/render/preview` | `render().preview` |
+| `GET` | `/render/stream` | `render().pdf_stream` |
+| `POST` | `/render/file` | `poli_page::render_to_file` |
+| `POST` | `/documents` | `render().document` |
+| `GET` | `/documents/{id}` | `documents().get` |
+| `GET` | `/documents/{id}/preview` | `documents().preview` |
+| `GET` | `/documents/{id}/thumbnails` | `documents().thumbnails` |
+| `GET` | `/documents/{id}/proof` | `documents().proof` |
+| `GET` | `/documents/{id}/verify` | `documents().get`, then `documents().verify` |
+| `DELETE` | `/documents/{id}` | `documents().delete` |
+| `GET` | `/me` | `auth.whoami` |
+| `GET` | `/errors/not-found` | `render().pdf` of a missing template |
+
 ## Example
 
-```rust
-use poli_page_rocket::{PdfResponse, PoliPageClient, PoliPageError, PoliPageFairing};
-use rocket::{get, routes, State};
-use serde_json::json;
+This is a whole `src/main.rs`: the [example app](https://github.com/poli-page/rocketrs/tree/main/example-app)'s `quick_start` binary, which CI compiles.
 
-#[get("/invoice.pdf")]
-async fn invoice(client: &State<PoliPageClient>) -> Result<PdfResponse, PoliPageError> {
-    let bytes = client
-        .render()
-        .pdf(poli_page::RenderInput {
-            project: "billing".into(),
-            template: "invoice".into(),
-            data: json!({ "invoiceNumber": "INV-001" }),
-            ..Default::default()
-        })
-        .await?;
-    Ok(PdfResponse::bytes(bytes).filename("INV-001.pdf").inline())
-}
-
-#[rocket::launch]
-fn rocket() -> _ {
-    rocket::build()
-        .attach(PoliPageFairing::from_env())
-        .mount("/", routes![invoice])
-}
-```
+<Snippet from="example-app/src/bin/quick_start.rs#quick-start" />
 
 ## See also
 

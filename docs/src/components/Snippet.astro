@@ -1,0 +1,21 @@
+---
+// Renders a region of the example app: `from="<file>#<region>"`, the lines
+// between `// region: <region>` and `// endregion: <region>`. The build fails
+// on a name that matches no region.
+import { Code } from '@astrojs/starlight/components';
+
+const sources = import.meta.glob('../../../example-app/src/**/*.rs', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+const { from } = Astro.props;
+const [file, name] = from.split('#');
+const code = sources[`../../../${file}`]
+  ?.split(`// region: ${name}\n`)[1]
+  ?.split(`// endregion: ${name}\n`);
+if (code?.length !== 2) throw new Error(`Snippet: no region ${from}`);
+---
+
+<Code code={code[0].trimEnd()} lang="rust" title={file} />

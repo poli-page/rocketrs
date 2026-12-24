@@ -1,6 +1,6 @@
 # poli-page-rocket-example-app
 
-Self-contained Rocket 0.5 demo for `poli-page-rocket`. Covers every SDK demo step through nine HTTP routes plus a standalone `render_to_file` binary.
+Self-contained Rocket 0.5 demo for `poli-page-rocket`. Covers every SDK demo step through its HTTP routes plus a standalone `render_to_file` binary.
 
 ## Run
 
@@ -17,6 +17,15 @@ Alternatively, put the variables in a `.env` file in the directory you run it fr
 ```bash
 cargo run --bin render_to_file
 # Writes /tmp/poli-page-rocketrs-demo.pdf
+```
+
+## Quick start binary
+
+`src/bin/quick_start.rs` is the one-route app the crate README and the docs show:
+
+```bash
+POLI_PAGE_API_KEY=pp_sandbox_... cargo run --bin quick_start
+# open http://localhost:8000/render/pdf
 ```
 
 ## Routes
@@ -43,4 +52,4 @@ The five render routes (`/render/pdf`, `/render/preview`, `/render/stream`, `/re
 
 ## Tests
 
-`cargo test` runs the route tests (`src/tests.rs`) and the API contract's `impl` cases (`tests/contract.rs`), which mount these routes with the SDK pointed at a local mock server. The same suite checks the demo manifest against the contract's demo routes, with a script it downloads (it needs `curl`, `python3` and network access). The contract cases need `POLI_CONTRACT=<path to contract.json>`; without it `cargo test` fails (see the crate README, "Contract tests").
+`cargo test` runs the route tests (`src/tests.rs`) and the API contract's `impl` cases (`tests/contract.rs`), which mount these routes with the SDK pointed at a local mock server. The same suite checks the demo manifest against the contract's demo routes, and runs `check-consumer.py docs` on the README and the docs site, with a script it downloads (it needs `curl`, `python3` and network access; the docs check also needs `git` and a full clone with the release tags). `cargo test` also fails when a Rust block of the crate README is no longer a copy of the app's region. The contract cases need `POLI_CONTRACT=<path to contract.json>`; without it `cargo test` fails (see the crate README, "Contract tests").

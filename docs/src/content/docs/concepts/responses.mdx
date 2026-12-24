@@ -3,6 +3,8 @@ title: Responses
 description: Return PDFs, HTML previews and redirects from Rocket routes with PdfResponse, PreviewResponse and DocumentRedirect.
 ---
 
+import Snippet from '../../../components/Snippet.astro';
+
 Three `Responder` types carry the conventional headers for a Poli Page document. They are all `#[must_use]`, and each default header can be overridden where noted.
 
 ## PDF
@@ -33,36 +35,19 @@ The response always carries `X-Content-Type-Options: nosniff`. Buffered bytes se
 
 ## Example
 
-```rust
-use poli_page_rocket::{DocumentRedirect, PdfResponse, PoliPageClient, PoliPageError, PreviewResponse};
-use rocket::{get, State};
-use serde_json::json;
+Three routes of the [example app](https://github.com/poli-page/rocketrs/tree/main/example-app), one for each responder. `DemoParams` holds the query parameters of the render routes, see [Quick start](../../getting-started/quick-start/).
 
-#[get("/invoice/stream.pdf")]
-async fn stream(client: &State<PoliPageClient>) -> Result<PdfResponse, PoliPageError> {
-    let pdf = client
-        .render()
-        .pdf_stream(poli_page::RenderInput {
-            project: "billing".into(),
-            template: "invoice".into(),
-            data: json!({ "invoiceNumber": "INV-001" }),
-            ..Default::default()
-        })
-        .await?;
-    Ok(PdfResponse::stream(pdf).filename("INV-001.pdf"))
-}
+`GET /render/stream` streams a PDF:
 
-#[get("/documents/<id>/preview")]
-async fn preview(client: &State<PoliPageClient>, id: &str) -> Result<PreviewResponse, PoliPageError> {
-    Ok(client.documents().preview(id).await?.into())
-}
+<Snippet from="example-app/src/routes/render.rs#render-stream" />
 
-#[get("/documents/<id>/pdf")]
-async fn pdf(client: &State<PoliPageClient>, id: &str) -> Result<DocumentRedirect, PoliPageError> {
-    let descriptor = client.documents().get(id).await?;
-    Ok(DocumentRedirect::from(&descriptor))
-}
-```
+`GET /documents/{id}/preview` answers the HTML of a stored document:
+
+<Snippet from="example-app/src/routes/documents.rs#preview" />
+
+`GET /documents/{id}` redirects to its PDF:
+
+<Snippet from="example-app/src/routes/documents.rs#get" />
 
 ## See also
 

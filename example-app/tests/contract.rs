@@ -31,14 +31,19 @@
 //! downloaded with `curl` at the commit `api-contract.pin` names, checks it
 //! (`curl` and `python3` must be installed).
 //!
+//! The same script's `docs` command checks that the README and the docs site
+//! name every demo route, and that a moved `api-contract.pin` has its
+//! CHANGELOG entry. It reads the last release's tag, so a CI checkout of one
+//! commit fetches the history first.
+//!
 //! Locally: `POLI_CONTRACT=/path/to/contract.json cargo test --test contract`
 //! from `example-app/`. A missing `POLI_CONTRACT` is an error.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::str::FromStr;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use base64::Engine as _;
@@ -687,14 +692,12 @@ fn run_case_blocking(raw: &Value, error_body: &[String]) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
-// Demo manifest
+// The contract repo's check-consumer.py
 // ---------------------------------------------------------------------------
 
-/// `check-consumer.py manifest` passes on the app's demo manifest, and fails
-/// once a demo route the contract does not have is left in it.
-fn demo_manifest_lists_the_demo_routes() -> Result<(), String> {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
-    let script = dir.join("check-consumer.py");
+/// The script at the commit `api-contract.pin` names, downloaded once a run.
+static CHECK_CONSUMER: LazyLock<Result<PathBuf, String>> = LazyLock::new(|| {
+    let script = Path::new(env!("CARGO_TARGET_TMPDIR")).join("check-consumer.py");
     let commit = include_str!("../../api-contract.pin")
         .split_whitespace()
         .next()
@@ -711,6 +714,68 @@ fn demo_manifest_lists_the_demo_routes() -> Result<(), String> {
     if !curl.success() {
         return Err(format!("cannot download {url}: curl {curl}"));
     }
+    Ok(script)
+});
+
+/// Runs `command`; the exit code, and stdout followed by stderr.
+fn exit_and_output(command: &mut Command) -> Result<(Option<i32>, String), String> {
+    let run = command
+        .output()
+        .map_err(|e| format!("cannot run {:?}: {e}", command.get_program()))?;
+    let output = String::from_utf8_lossy(&[run.stdout, run.stderr].concat()).into_owned();
+    Ok((run.status.code(), output))
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<String, String> {
+    let (code, output) = exit_and_output(Command::new("git").arg("-C").arg(root).args(args))?;
+    if code == Some(0) {
+        Ok(output)
+    } else {
+        Err(format!("git {args:?}: exit {code:?}: {output}"))
+    }
+}
+
+/// `check-consumer.py docs` passes on the repository.
+fn docs_cover_the_demo_routes() -> Result<(), String> {
+    let script = CHECK_CONSUMER.as_ref()?;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    // CI checks out a single commit. `--force`: a release's checkout holds its
+    // tag as a plain ref to the commit, which the annotated tag replaces.
+    if std::env::var_os("CI").is_some()
+        && git(&root, &["rev-parse", "--is-shallow-repository"])?.trim() == "true"
+    {
+        git(
+            &root,
+            &["fetch", "--unshallow", "--tags", "--force", "origin"],
+        )?;
+    }
+    // The script runs from the repository root: a relative POLI_CONTRACT must
+    // still name the same file there.
+    let contract = std::env::var_os("POLI_CONTRACT").unwrap_or_default();
+    let contract = std::fs::canonicalize(contract).map_err(|e| e.to_string())?;
+    let (code, output) = exit_and_output(
+        Command::new("python3")
+            .arg(script)
+            .arg("docs")
+            .env("POLI_CONTRACT", contract)
+            .current_dir(&root),
+    )?;
+    if code == Some(0) {
+        Ok(())
+    } else {
+        Err(format!("check-consumer.py docs: exit {code:?}\n{output}"))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Demo manifest
+// ---------------------------------------------------------------------------
+
+/// `check-consumer.py manifest` passes on the app's demo manifest, and fails
+/// once a demo route the contract does not have is left in it.
+fn demo_manifest_lists_the_demo_routes() -> Result<(), String> {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let script = CHECK_CONSUMER.as_ref()?;
 
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("static/demo-manifest.json");
     let text = std::fs::read_to_string(&manifest).map_err(|e| e.to_string())?;
@@ -736,18 +801,16 @@ fn demo_manifest_lists_the_demo_routes() -> Result<(), String> {
     ];
     for (file, code, output) in table {
         // The script reads the contract POLI_CONTRACT names, as this suite does.
-        let run = Command::new("python3")
-            .arg(&script)
-            .arg("manifest")
-            .arg(file)
-            .output()
-            .map_err(|e| format!("cannot run python3: {e}"))?;
-        let got = String::from_utf8_lossy(&[run.stdout, run.stderr].concat()).into_owned();
-        if run.status.code() != Some(code) || got != output {
+        let (status, got) = exit_and_output(
+            Command::new("python3")
+                .arg(script)
+                .arg("manifest")
+                .arg(file),
+        )?;
+        if status != Some(code) || got != output {
             return Err(format!(
-                "{}: expected exit {code} and {output:?}, got {} and {got:?}",
-                file.display(),
-                run.status
+                "{}: expected exit {code} and {output:?}, got {status:?} and {got:?}",
+                file.display()
             ));
         }
     }
@@ -886,6 +949,10 @@ fn trials(passed: &Arc<Mutex<Ids>>) -> (Vec<Trial>, Ids) {
     trials.push(Trial::test(
         "api_contract::demo_manifest_lists_the_demo_routes",
         || demo_manifest_lists_the_demo_routes().map_err(Failed::from),
+    ));
+    trials.push(Trial::test(
+        "api_contract::docs_cover_the_demo_routes",
+        || docs_cover_the_demo_routes().map_err(Failed::from),
     ));
     (trials, required)
 }

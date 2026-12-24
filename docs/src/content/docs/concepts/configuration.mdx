@@ -3,6 +3,8 @@ title: Configuration
 description: The POLI_PAGE_* environment variables, and the three PoliPageFairing constructors for configuring the client in code.
 ---
 
+import Snippet from '../../../components/Snippet.astro';
+
 You configure the client either from environment variables, with `PoliPageFairing::from_env()`, or in code, with a builder or a ready client. Every constructor also turns on the [error handler](../../production/errors/).
 
 ## Environment variables
@@ -35,20 +37,9 @@ Chain `.error_handler(false)` on any constructor to turn the error handler off.
 
 ## Example
 
-```rust
-use std::time::Duration;
+The [example app](https://github.com/poli-page/rocketrs/tree/main/example-app) has this fairing configured in code. Attach it as you would the one from the environment, with `rocket::build().attach(...)`.
 
-use poli_page_rocket::PoliPageFairing;
-
-#[rocket::launch]
-fn rocket() -> _ {
-    let builder = poli_page::PoliPage::builder()
-        .api_key(std::env::var("POLI_PAGE_API_KEY").unwrap_or_default())
-        .timeout(Duration::from_secs(30));
-
-    rocket::build().attach(PoliPageFairing::new(builder))
-}
-```
+<Snippet from="example-app/src/lib.rs#builder" />
 
 ## See also
 

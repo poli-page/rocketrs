@@ -3,6 +3,8 @@ title: Client access
 description: Reach the Poli Page client from a Rocket route through managed state, with &State<PoliPageClient> or the PoliPage request guard.
 ---
 
+import Snippet from '../../../components/Snippet.astro';
+
 The fairing inserts the SDK client into Rocket's managed state as `PoliPageClient`. A route reaches it in one of two ways, and both give you the same client.
 
 ## PoliPageClient
@@ -21,22 +23,15 @@ The wrapped client is also a public field, `client.0`.
 
 ## Example
 
-```rust
-use poli_page_rocket::{PoliPage, PoliPageClient, PoliPageError};
-use rocket::{get, State};
+Two routes of the [example app](https://github.com/poli-page/rocketrs/tree/main/example-app). `PoliPageClient` and `PoliPage` come from `poli_page_rocket`.
 
-#[get("/by-state/<id>")]
-async fn by_state(client: &State<PoliPageClient>, id: &str) -> Result<String, PoliPageError> {
-    let doc = client.documents().get(id).await?;
-    Ok(doc.document_id)
-}
+`GET /documents/{id}` takes the client from managed state:
 
-#[get("/by-guard/<id>")]
-async fn by_guard(sdk: PoliPage<'_>, id: &str) -> Result<String, PoliPageError> {
-    let doc = sdk.0.documents.get(id).await?;
-    Ok(doc.document_id)
-}
-```
+<Snippet from="example-app/src/routes/documents.rs#get" />
+
+`DELETE /documents/{id}` uses the request guard:
+
+<Snippet from="example-app/src/routes/documents.rs#delete" />
 
 ## See also
 

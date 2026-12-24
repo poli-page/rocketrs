@@ -51,6 +51,7 @@ pub async fn preview(
     Ok(PreviewResponse::from(result))
 }
 
+// region: render-stream
 #[get("/render/stream?<params..>")]
 pub async fn stream(
     params: DemoParams,
@@ -61,6 +62,7 @@ pub async fn stream(
     let stream = client.render().pdf_stream(input).await?;
     Ok(PdfResponse::stream(stream).filename(filename).inline())
 }
+// endregion: render-stream
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

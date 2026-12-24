@@ -1,5 +1,7 @@
 use poli_page::{ThumbnailFormat, ThumbnailOptions};
-use poli_page_rocket::{DocumentRedirect, PoliPageClient, PoliPageError, PreviewResponse};
+use poli_page_rocket::{
+    DocumentRedirect, PoliPage, PoliPageClient, PoliPageError, PreviewResponse,
+};
 use rocket::http::Status;
 use rocket::serde::json::Json;
 use rocket::{delete, get, post, State};
@@ -41,20 +43,24 @@ pub async fn create(
     })))
 }
 
+// region: get
 #[get("/documents/<id>")]
 pub async fn get(
     id: &str,
     client: &State<PoliPageClient>,
 ) -> Result<DocumentRedirect, PoliPageError> {
     let descriptor = client.documents().get(id).await?;
-    Ok(DocumentRedirect::to(&descriptor.presigned_pdf_url))
+    Ok(DocumentRedirect::from(&descriptor))
 }
+// endregion: get
 
+// region: delete
 #[delete("/documents/<id>")]
-pub async fn delete(id: &str, client: &State<PoliPageClient>) -> Result<Status, PoliPageError> {
-    client.documents().delete(id).await?;
+pub async fn delete(id: &str, sdk: PoliPage<'_>) -> Result<Status, PoliPageError> {
+    sdk.0.documents.delete(id).await?;
     Ok(Status::NoContent)
 }
+// endregion: delete
 
 /// Smallest and largest `width` the thumbnails route accepts.
 const WIDTH_RANGE: std::ops::RangeInclusive<u32> = 64..=1200;
@@ -127,6 +133,7 @@ pub async fn thumbnails(
     Ok(Json(value))
 }
 
+// region: preview
 #[get("/documents/<id>/preview")]
 pub async fn preview(
     id: &str,
@@ -135,6 +142,7 @@ pub async fn preview(
     let result = client.documents().preview(id).await?;
     Ok(PreviewResponse::from(result))
 }
+// endregion: preview
 
 #[get("/documents/<id>/proof")]
 pub async fn proof(id: &str, client: &State<PoliPageClient>) -> Result<Json<Value>, PoliPageError> {

@@ -130,7 +130,7 @@
 			"fields": [],
 			"needsDocument": true,
 			"deletesDocument": true,
-			"code": "client.documents().delete(id).await?;"
+			"code": "sdk.0.documents.delete(id).await?;"
 		},
 		{
 			"id": "errors-not-found",

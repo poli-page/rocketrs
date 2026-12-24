@@ -49,5 +49,16 @@ pub fn rocket() -> Rocket<Build> {
     app(PoliPageFairing::from_env())
 }
 
+// region: builder
+/// A fairing configured in code instead of from the `POLI_PAGE_*` variables,
+/// here with a shorter per-attempt timeout.
+pub fn fairing_with_timeout(api_key: &str) -> PoliPageFairing {
+    let builder = poli_page::PoliPage::builder()
+        .api_key(api_key)
+        .timeout(std::time::Duration::from_secs(30));
+    PoliPageFairing::new(builder)
+}
+// endregion: builder
+
 #[cfg(test)]
 mod tests;
