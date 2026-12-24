@@ -10,6 +10,7 @@ All notable changes to `poli-page-rocket` are documented here. Format follows [K
 - Example app: `POST /documents` answers the whole document descriptor (and `id`), and `GET /documents/<id>/verify` answers `{ matches }` without `sha256`, as the contract's cases expect. The descriptor includes the SDK's `diagnostics`.
 - Example app: new routes for the contract's cases: `GET /render/preview`, `GET /documents/<id>/proof`, `GET /documents/<id>/verify` and `GET /me`.
 - Example app: `GET /` serves the shared Poli Page demo explorer, with `GET /demo-manifest.json` for its calls; the kit files move from `/static` to `/poli-demo`. `POST /documents` also answers `id` (same value as `documentId`), the key the explorer reads.
+- Example app: the explorer's manifest lists `GET /me` ("Who am I"), and the contract tests fail when the manifest's calls differ from the contract's demo routes.
 
 ## [0.17.1] - 2026-12-01
 

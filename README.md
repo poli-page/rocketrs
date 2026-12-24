@@ -207,6 +207,8 @@ POLI_CONTRACT=<path to contract.json> cargo test --test contract
 
 Every `impl` case must pass, and the suite fails without `POLI_CONTRACT`.
 
+The same suite checks that the calls of `example-app/static/demo-manifest.json` are the contract's demo routes (`implDemo`), plus `POST /render/file` and `GET /errors/not-found`, no more and no less. It downloads the contract repository's `check-consumer.py` at the commit `api-contract.pin` names, so it needs `curl`, `python3` and network access.
+
 ## License
 
 [MIT](LICENSE) © Poli Page

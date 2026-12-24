@@ -26,10 +26,17 @@
 //! Every `impl` case must pass: a full run fails unless the ids that passed
 //! are all the contract's `impl` ids.
 //!
+//! The demo manifest (`static/demo-manifest.json`) must list the contract's
+//! demo routes, no more and no less: the contract repo's `check-consumer.py`,
+//! downloaded with `curl` at the commit `api-contract.pin` names, checks it
+//! (`curl` and `python3` must be installed).
+//!
 //! Locally: `POLI_CONTRACT=/path/to/contract.json cargo test --test contract`
 //! from `example-app/`. A missing `POLI_CONTRACT` is an error.
 
 use std::collections::BTreeSet;
+use std::path::Path;
+use std::process::Command;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -680,6 +687,74 @@ fn run_case_blocking(raw: &Value, error_body: &[String]) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
+// Demo manifest
+// ---------------------------------------------------------------------------
+
+/// `check-consumer.py manifest` passes on the app's demo manifest, and fails
+/// once a demo route the contract does not have is left in it.
+fn demo_manifest_lists_the_demo_routes() -> Result<(), String> {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let script = dir.join("check-consumer.py");
+    let commit = include_str!("../../api-contract.pin")
+        .split_whitespace()
+        .next()
+        .unwrap_or_default();
+    let url = format!(
+        "https://raw.githubusercontent.com/poli-page/api-contract/{commit}/check-consumer.py"
+    );
+    let curl = Command::new("curl")
+        .args(["-fsSL", "--retry", "3", "--max-time", "60", "-o"])
+        .arg(&script)
+        .arg(&url)
+        .status()
+        .map_err(|e| format!("cannot run curl: {e}"))?;
+    if !curl.success() {
+        return Err(format!("cannot download {url}: curl {curl}"));
+    }
+
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("static/demo-manifest.json");
+    let text = std::fs::read_to_string(&manifest).map_err(|e| e.to_string())?;
+    let mut extended: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    extended["calls"]
+        .as_array_mut()
+        .ok_or("the manifest has no calls")?
+        .push(json!({ "call": "documents.get", "method": "GET", "route": "/left/behind" }));
+    let left_behind = dir.join("demo-manifest-left-behind.json");
+    std::fs::write(&left_behind, extended.to_string()).map_err(|e| e.to_string())?;
+
+    // (manifest, exit code, output)
+    let table = [
+        (&manifest, 0, String::new()),
+        (
+            &left_behind,
+            1,
+            format!(
+                "{}: not in the contract: documents.get GET /left/behind\n",
+                left_behind.display()
+            ),
+        ),
+    ];
+    for (file, code, output) in table {
+        // The script reads the contract POLI_CONTRACT names, as this suite does.
+        let run = Command::new("python3")
+            .arg(&script)
+            .arg("manifest")
+            .arg(file)
+            .output()
+            .map_err(|e| format!("cannot run python3: {e}"))?;
+        let got = String::from_utf8_lossy(&[run.stdout, run.stderr].concat()).into_owned();
+        if run.status.code() != Some(code) || got != output {
+            return Err(format!(
+                "{}: expected exit {code} and {output:?}, got {} and {got:?}",
+                file.display(),
+                run.status
+            ));
+        }
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
 // Suite
 // ---------------------------------------------------------------------------
 
@@ -807,6 +882,10 @@ fn trials(passed: &Arc<Mutex<Ids>>) -> (Vec<Trial>, Ids) {
     trials.push(Trial::test(
         "api_contract::a_full_run_needs_every_required_id",
         || full_run_needs_every_required_id().map_err(Failed::from),
+    ));
+    trials.push(Trial::test(
+        "api_contract::demo_manifest_lists_the_demo_routes",
+        || demo_manifest_lists_the_demo_routes().map_err(Failed::from),
     ));
     (trials, required)
 }

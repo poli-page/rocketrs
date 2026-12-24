@@ -541,7 +541,8 @@ async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
 const STATIC_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/static");
 
 /// The source of every route file a manifest `code` is copied from.
-const HANDLER_SOURCES: [&str; 3] = [
+const HANDLER_SOURCES: [&str; 4] = [
+    include_str!("routes/auth.rs"),
     include_str!("routes/render.rs"),
     include_str!("routes/documents.rs"),
     include_str!("routes/errors.rs"),
@@ -679,6 +680,7 @@ fn manifest_names_the_app_and_every_route() {
             "GET /documents/{id}/thumbnails",
             "GET /documents/{id}/proof",
             "GET /documents/{id}/verify",
+            "GET /me",
             "DELETE /documents/{id}",
             "GET /errors/not-found",
         ]

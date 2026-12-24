@@ -43,4 +43,4 @@ The five render routes (`/render/pdf`, `/render/preview`, `/render/stream`, `/re
 
 ## Tests
 
-`cargo test` runs the route tests (`src/tests.rs`) and the API contract's `impl` cases (`tests/contract.rs`), which mount these routes with the SDK pointed at a local mock server. The contract cases need `POLI_CONTRACT=<path to contract.json>`; without it `cargo test` fails (see the crate README, "Contract tests").
+`cargo test` runs the route tests (`src/tests.rs`) and the API contract's `impl` cases (`tests/contract.rs`), which mount these routes with the SDK pointed at a local mock server. The same suite checks the demo manifest against the contract's demo routes, with a script it downloads (it needs `curl`, `python3` and network access). The contract cases need `POLI_CONTRACT=<path to contract.json>`; without it `cargo test` fails (see the crate README, "Contract tests").

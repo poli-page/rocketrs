@@ -111,6 +111,16 @@
 			"code": "let result = client.documents().verify(&sha256).await?;"
 		},
 		{
+			"id": "auth-whoami",
+			"group": "Documents",
+			"label": "Who am I",
+			"call": "auth.whoami",
+			"method": "GET",
+			"route": "/me",
+			"fields": [],
+			"code": "let me = client.client().auth.whoami().await?;"
+		},
+		{
 			"id": "documents-delete",
 			"group": "Documents",
 			"label": "Delete a document",
