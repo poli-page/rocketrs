@@ -198,14 +198,14 @@ cd example-app && cargo fmt --check && cargo clippy --all-targets -- -D warnings
 
 ### Contract tests
 
-`example-app/tests/contract.rs` runs the `impl` cases of the [Poli Page API contract](https://github.com/poli-page/api-contract) against the example app: for each case, a local mock server answers as the API would, the app's SDK points at it, and the test compares the app's answer and the SDK's requests with the case. CI runs them against the pinned contract version (the `poli-page/api-contract` action in `api-contract.pin`). Locally:
+`example-app/tests/contract.rs` runs the `impl` cases of the [Poli Page API contract](https://github.com/poli-page/api-contract) against the example app: for each case, a local mock server answers as the API would, the app's SDK points at it, and the test compares the app's answer and the SDK's requests with the case. CI runs them against the contract commit `api-contract.pin` names, with the `poli-page` SDK built from the commit in `sdk.pin`. Locally:
 
 ```bash
 cd example-app
 POLI_CONTRACT=<path to contract.json> cargo test --test contract
 ```
 
-Without `POLI_CONTRACT` the suite is skipped (and fails when `CI` is set). `example-app/tests/contract-skip.json` lists the cases allowed to fail, each with its reason.
+Every `impl` case must pass, and the suite fails without `POLI_CONTRACT`.
 
 ## License
 
