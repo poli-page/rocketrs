@@ -38,7 +38,7 @@ The example app's `GET /errors/not-found` asks for a template that does not exis
 
 <Snippet from="example-app/src/routes/errors.rs#not-found" />
 
-With the handler off, your catcher answers the same `404`. `app` mounts the app's routes, see [Quick start](../../getting-started/quick-start/):
+With the handler off, your catcher answers the same `404`. `PoliPageFairing` comes from `poli_page_rocket`, `Rocket` and `Build` from `rocket`, and [`app`](https://github.com/poli-page/rocketrs/blob/main/example-app/src/lib.rs) attaches the fairing and mounts the app's routes:
 
 <Snippet from="example-app/src/lib.rs#own-catchers" />
 

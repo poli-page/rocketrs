@@ -818,35 +818,53 @@ fn docs_pages_render_the_example_apps_code() {
 }
 
 /// The API page lists the crate's declarations as inline code: each is one
-/// `src/` declares, so a changed signature fails here.
+/// the file of its section's type declares, so a changed signature fails here.
 #[test]
 fn api_page_signatures_are_the_crates() {
-    let sources: String = [
-        "errors",
-        "fairing",
-        "state",
-        "responses/pdf",
-        "responses/preview",
-        "responses/redirect",
-    ]
-    .map(|file| repo_file(&format!("src/{file}.rs")))
-    .concat();
-    // `mut self` is how the body takes `self`, not part of the signature.
-    let sources = normalized(&sources).replace("mut self", "self");
     let page = repo_file("docs/src/content/docs/reference/api.mdx");
     assert!(!page.contains("```"), "reference/api: a code block");
-    let signatures: Vec<_> = page
+    let mut checked = 0;
+    for (item, file) in [
+        ("PoliPageFairing", "fairing"),
+        ("PoliPageClient", "state"),
+        ("PoliPage", "state"),
+        ("PdfResponse", "responses/pdf"),
+        ("PreviewResponse", "responses/preview"),
+        ("DocumentRedirect", "responses/redirect"),
+        ("PoliPageError", "errors"),
+    ] {
+        // `mut self` is how the body takes `self`, not part of the signature;
+        // `&mut self` is, and stays.
+        let source =
+            normalized(&repo_file(&format!("src/{file}.rs"))).replace("(mut self", "(self");
+        let (_, rest) = page.split_once(&format!("\n## {item}\n")).unwrap();
+        let signatures = inline_signatures(rest.split("\n## ").next().unwrap());
+        assert!(
+            !signatures.is_empty(),
+            "reference/api: {item} has no signature"
+        );
+        for signature in &signatures {
+            assert!(
+                source.contains(&format!("{signature} {{"))
+                    || source.contains(&format!("{signature};")),
+                "reference/api: src/{file}.rs does not declare `{signature}`"
+            );
+        }
+        checked += signatures.len();
+    }
+    assert_eq!(
+        checked,
+        inline_signatures(&page).len(),
+        "reference/api: a signature outside the sections checked above"
+    );
+}
+
+/// The inline code spans of `markdown` that are Rust declarations.
+fn inline_signatures(markdown: &str) -> Vec<&str> {
+    markdown
         .split('`')
         .skip(1)
         .step_by(2)
         .filter(|code| code.starts_with("pub ") || code.starts_with("impl "))
-        .collect();
-    assert!(!signatures.is_empty(), "reference/api: no signature");
-    for signature in signatures {
-        assert!(
-            sources.contains(&format!("{signature} {{"))
-                || sources.contains(&format!("{signature};")),
-            "reference/api: src/ does not declare `{signature}`"
-        );
-    }
+        .collect()
 }
