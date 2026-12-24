@@ -11,6 +11,7 @@ All notable changes to `poli-page-rocket` are documented here. Format follows [K
 - Example app: new routes for the contract's cases: `GET /render/preview`, `GET /documents/<id>/proof`, `GET /documents/<id>/verify` and `GET /me`.
 - Example app: `GET /` serves the shared Poli Page demo explorer, with `GET /demo-manifest.json` for its calls; the kit files move from `/static` to `/poli-demo`. `POST /documents` also answers `id` (same value as `documentId`), the key the explorer reads.
 - Example app: the explorer's manifest lists `GET /me` ("Who am I"), and the contract tests fail when the manifest's calls differ from the contract's demo routes.
+- Docs: the README and the docs pages for install, quick start, client access, configuration and responses show the example app's own code, and the contract tests fail when the README or the docs site leaves out a demo route. In the example app, `DELETE /documents/<id>` takes the `PoliPage` request guard and `fairing_with_timeout` shows configuration in code.
 
 ## [0.17.1] - 2026-12-01
 

@@ -3,6 +3,8 @@ title: Install
 description: Add poli-page-rocket and poli-page to your crate, set your API key and attach PoliPageFairing.
 ---
 
+import Snippet from '../../../components/Snippet.astro';
+
 The Rocket integration ships as the `poli-page-rocket` crate on crates.io. It wraps the Rust SDK, `poli-page`, in a Rocket fairing and a set of responders, so you add both crates and attach the fairing once.
 
 ## Requirements
@@ -45,14 +47,9 @@ The crate reads from `std::env` only. It does not load a `.env` file: your appli
 
 ## Example
 
-```rust
-use poli_page_rocket::PoliPageFairing;
+The [example app](https://github.com/poli-page/rocketrs/tree/main/example-app) attaches the fairing this way: `app` takes any fairing and mounts the routes, and `rocket` passes it `PoliPageFairing::from_env()`. In your own crate, `#[rocket::launch]` on that function launches it.
 
-#[rocket::launch]
-fn rocket() -> _ {
-    rocket::build().attach(PoliPageFairing::from_env())
-}
-```
+<Snippet from="example-app/src/lib.rs#app" />
 
 ## See also
 

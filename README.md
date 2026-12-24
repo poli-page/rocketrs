@@ -62,28 +62,102 @@ The crate reads from `std::env` only. The example app loads a `.env` file via [`
 
 ## Quick start
 
+These are the [example app](example-app/)'s own lines, which the API contract tests run. `GET /render/pdf` takes the client from managed state and returns a `PdfResponse`:
+
+<!-- snippet: example-app/src/routes/render.rs#render-pdf -->
 ```rust
-// src/main.rs
-use poli_page_rocket::{PdfResponse, PoliPageClient, PoliPageError, PoliPageFairing};
-use rocket::{get, routes, State};
+use poli_page::RenderInput;
+use poli_page_rocket::{PdfResponse, PoliPageClient, PoliPageError, PreviewResponse};
+use rocket::serde::json::Json;
+use rocket::{get, post, FromForm, State};
+use serde::Serialize;
 use serde_json::json;
 
-#[get("/welcome.pdf")]
-async fn welcome(client: &State<PoliPageClient>) -> Result<PdfResponse, PoliPageError> {
-    let bytes = client.render().pdf(poli_page::RenderInput {
-        project: "getting-started".into(),
-        template: "welcome".into(),
-        data: json!({ "name": "World" }),
-        ..Default::default()
-    }).await?;
-    Ok(PdfResponse::bytes(bytes).filename("welcome.pdf").inline())
+/// The query parameters every render route reads. A missing or empty
+/// parameter keeps its default: `getting-started`, `welcome`, `SDK Demo`.
+#[derive(FromForm)]
+pub struct DemoParams {
+    project: Option<String>,
+    template: Option<String>,
+    name: Option<String>,
 }
 
-#[rocket::launch]
-fn rocket() -> _ {
+impl DemoParams {
+    /// The SDK input: `{ project, template, data: { name } }`.
+    pub fn input(self) -> RenderInput {
+        let or = |value: Option<String>, default: &str| {
+            value
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| default.to_owned())
+        };
+        RenderInput {
+            project: or(self.project, "getting-started"),
+            template: or(self.template, "welcome"),
+            data: json!({ "name": or(self.name, "SDK Demo") }),
+            ..Default::default()
+        }
+    }
+}
+
+#[get("/render/pdf?<params..>")]
+pub async fn pdf(
+    params: DemoParams,
+    client: &State<PoliPageClient>,
+) -> Result<PdfResponse, PoliPageError> {
+    let input = params.input();
+    let filename = format!("{}.pdf", input.template);
+    let bytes = client.render().pdf(input).await?;
+    Ok(PdfResponse::bytes(bytes).filename(filename).inline())
+}
+```
+
+The app attaches the fairing and mounts its routes. Its `main.rs` launches `rocket()`; in your own crate, `#[rocket::launch]` on that function does the same:
+
+<!-- snippet: example-app/src/lib.rs#app -->
+```rust
+use poli_page_rocket::PoliPageFairing;
+use rocket::fs::{relative, FileServer};
+use rocket::{Build, Rocket};
+
+pub mod routes;
+
+/// The demo app: every route, mounted on a Rocket that `fairing` gives its
+/// SDK client. The fairing's error handler answers the routes' SDK errors.
+#[must_use]
+pub fn app(fairing: PoliPageFairing) -> Rocket<Build> {
     rocket::build()
-        .attach(PoliPageFairing::from_env())
-        .mount("/", routes![welcome])
+        .attach(fairing)
+        .mount(
+            "/",
+            rocket::routes![
+                routes::demo::index,
+                routes::demo::manifest,
+                routes::render::pdf,
+                routes::render::preview,
+                routes::render::stream,
+                routes::render::file,
+                routes::documents::create,
+                routes::documents::get,
+                routes::documents::delete,
+                routes::documents::thumbnails,
+                routes::documents::preview,
+                routes::documents::proof,
+                routes::documents::verify,
+                routes::auth::whoami,
+                routes::errors::not_found,
+            ],
+        )
+        .mount(
+            "/poli-demo",
+            FileServer::from(relative!("static/poli-demo")),
+        )
+}
+
+/// The app as the binary runs it: the SDK client is configured from
+/// `POLI_PAGE_API_KEY` and the other `POLI_PAGE_*` variables.
+#[must_use]
+pub fn rocket() -> Rocket<Build> {
+    app(PoliPageFairing::from_env())
 }
 ```
 
@@ -101,13 +175,18 @@ Every constructor also turns on the [error handler](#error-handler); chain `.err
 | `POLI_PAGE_MAX_RETRIES` | Retry budget for `5xx` and `429` (never `4xx`) | `2` |
 | `POLI_PAGE_RETRY_DELAY_MS` | Initial retry delay, in milliseconds (exponential backoff) | `500` |
 
-```rust
-// src/main.rs
-let builder = poli_page::PoliPage::builder()
-    .api_key("pp_live_...")
-    .timeout(std::time::Duration::from_secs(30));
+To configure in code, hand `PoliPageFairing::new` a builder, as the example app does here:
 
-rocket::build().attach(PoliPageFairing::new(builder))
+<!-- snippet: example-app/src/lib.rs#builder -->
+```rust
+/// A fairing configured in code instead of from the `POLI_PAGE_*` variables,
+/// here with a shorter per-attempt timeout.
+pub fn fairing_with_timeout(api_key: &str) -> PoliPageFairing {
+    let builder = poli_page::PoliPage::builder()
+        .api_key(api_key)
+        .timeout(std::time::Duration::from_secs(30));
+    PoliPageFairing::new(builder)
+}
 ```
 
 ## API at a glance
@@ -141,29 +220,57 @@ Routes return `Result<T, PoliPageError>`, and `?` converts the SDK's `poli_page:
 }
 ```
 
-```rust
-// src/routes.rs
-use poli_page_rocket::{PdfResponse, PoliPageClient, PoliPageError};
-use rocket::{get, State};
+The example app's `GET /errors/not-found` renders a template that does not exist: `?` turns the SDK error into the answer above.
 
-#[get("/invoice.pdf")]
-async fn invoice(client: &State<PoliPageClient>) -> Result<PdfResponse, PoliPageError> {
-    let bytes = client.render().pdf(input).await?; // ? converts poli_page::Error
-    Ok(PdfResponse::bytes(bytes).filename("invoice.pdf"))
+<!-- snippet: example-app/src/routes/errors.rs#not-found -->
+```rust
+use poli_page::RenderInput;
+use poli_page_rocket::{PoliPageClient, PoliPageError};
+use rocket::{get, State};
+use serde_json::json;
+
+/// Renders a template that does not exist: the API answers
+/// `404 TEMPLATE_NOT_FOUND`, the SDK returns `Error::NotFound`, and the
+/// crate's `PoliPageError` responder turns it into a typed JSON `404`
+/// carrying `code`, `status`, `message` and `requestId`.
+#[get("/errors/not-found")]
+pub async fn not_found(client: &State<PoliPageClient>) -> Result<&'static str, PoliPageError> {
+    client
+        .render()
+        .pdf(RenderInput {
+            project: "getting-started".into(),
+            template: "does-not-exist".into(),
+            data: json!({}),
+            ..Default::default()
+        })
+        .await?;
+    Ok("unreachable")
 }
 ```
 
 ### Turning it off
 
-```rust
-rocket::build().attach(PoliPageFairing::from_env().error_handler(false))
-```
-
-With the handler off, the responder writes no body: it hands the same status to Rocket's catchers, so your own `#[catch(...)]` handlers (or Rocket's default HTML pages) answer. To build your own body instead, match on the `poli_page::Error` in the route.
+Chain `.error_handler(false)` on any constructor, for example `PoliPageFairing::from_env().error_handler(false)`. With the handler off, the responder writes no body: it hands the same status to Rocket's catchers, so your own `#[catch(...)]` handlers (or Rocket's default HTML pages) answer. To build your own body instead, match on the `poli_page::Error` in the route.
 
 ## Example app
 
-A self-contained Rocket 0.5 binary lives in [`example-app/`](example-app/). It covers the SDK demo steps through nine HTTP routes plus the demo explorer at `GET /`, and ships a standalone `render_to_file` binary for SDK demo step 3.
+A self-contained Rocket 0.5 binary lives in [`example-app/`](example-app/). It covers the SDK demo steps and ships a standalone `render_to_file` binary for SDK demo step 3. Next to the demo explorer at `GET /`, it serves:
+
+| Method | Path | SDK call |
+| --- | --- | --- |
+| `GET` | `/render/pdf` | `render().pdf` |
+| `GET` | `/render/preview` | `render().preview` |
+| `GET` | `/render/stream` | `render().pdf_stream` |
+| `POST` | `/render/file` | `poli_page::render_to_file` |
+| `POST` | `/documents` | `render().document` |
+| `GET` | `/documents/{id}` | `documents().get` |
+| `GET` | `/documents/{id}/preview` | `documents().preview` |
+| `GET` | `/documents/{id}/thumbnails` | `documents().thumbnails` |
+| `GET` | `/documents/{id}/proof` | `documents().proof` |
+| `GET` | `/documents/{id}/verify` | `documents().get`, then `documents().verify` |
+| `DELETE` | `/documents/{id}` | `documents().delete` |
+| `GET` | `/me` | `auth.whoami` |
+| `GET` | `/errors/not-found` | `render().pdf` of a missing template |
 
 ```bash
 cd example-app
@@ -208,6 +315,10 @@ POLI_CONTRACT=<path to contract.json> cargo test --test contract
 Every `impl` case must pass, and the suite fails without `POLI_CONTRACT`.
 
 The same suite checks that the calls of `example-app/static/demo-manifest.json` are the contract's demo routes (`implDemo`), plus `POST /render/file` and `GET /errors/not-found`, no more and no less. It downloads the contract repository's `check-consumer.py` at the commit `api-contract.pin` names, so it needs `curl`, `python3` and network access.
+
+It also runs `check-consumer.py docs`, which fails when this README or the docs site leaves out a demo route, or when `api-contract.pin` moved since the last release with no "Unreleased" entry in the CHANGELOG. It reads the release tags, so it needs a full clone (CI fetches the history itself).
+
+The docs pages render regions of the example app (`// region: <name>`), and the Rust blocks of this README are copies of them, each under a `<!-- snippet: <file>#<name> -->` comment. `cargo test` in `example-app/` fails when a copy is stale: paste the region again.
 
 ## License
 

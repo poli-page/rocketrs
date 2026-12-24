@@ -1,3 +1,4 @@
+// region: render-pdf
 use poli_page::RenderInput;
 use poli_page_rocket::{PdfResponse, PoliPageClient, PoliPageError, PreviewResponse};
 use rocket::serde::json::Json;
@@ -41,6 +42,7 @@ pub async fn pdf(
     let bytes = client.render().pdf(input).await?;
     Ok(PdfResponse::bytes(bytes).filename(filename).inline())
 }
+// endregion: render-pdf
 
 #[get("/render/preview?<params..>")]
 pub async fn preview(
@@ -51,6 +53,7 @@ pub async fn preview(
     Ok(PreviewResponse::from(result))
 }
 
+// region: render-stream
 #[get("/render/stream?<params..>")]
 pub async fn stream(
     params: DemoParams,
@@ -61,6 +64,7 @@ pub async fn stream(
     let stream = client.render().pdf_stream(input).await?;
     Ok(PdfResponse::stream(stream).filename(filename).inline())
 }
+// endregion: render-stream
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

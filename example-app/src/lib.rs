@@ -4,6 +4,7 @@
 //! same routes with [`app`] and a fairing whose SDK client points at a
 //! local fake of the API.
 
+// region: app
 use poli_page_rocket::PoliPageFairing;
 use rocket::fs::{relative, FileServer};
 use rocket::{Build, Rocket};
@@ -48,6 +49,18 @@ pub fn app(fairing: PoliPageFairing) -> Rocket<Build> {
 pub fn rocket() -> Rocket<Build> {
     app(PoliPageFairing::from_env())
 }
+// endregion: app
+
+// region: builder
+/// A fairing configured in code instead of from the `POLI_PAGE_*` variables,
+/// here with a shorter per-attempt timeout.
+pub fn fairing_with_timeout(api_key: &str) -> PoliPageFairing {
+    let builder = poli_page::PoliPage::builder()
+        .api_key(api_key)
+        .timeout(std::time::Duration::from_secs(30));
+    PoliPageFairing::new(builder)
+}
+// endregion: builder
 
 #[cfg(test)]
 mod tests;

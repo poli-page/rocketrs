@@ -723,3 +723,71 @@ fn poli_demo_files_match_their_stamp() {
         );
     }
 }
+
+#[rocket::async_test]
+async fn a_fairing_configured_in_code_ignites_the_app() {
+    let fairing = crate::fairing_with_timeout("pp_sandbox_0123456789abcdef0123456789abcdef");
+    Client::tracked(crate::app(fairing)).await.unwrap();
+}
+
+/// The repository root, where the README and the docs site live.
+const REPO_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+
+fn repo_file(path: &str) -> String {
+    std::fs::read_to_string(format!("{REPO_DIR}/{path}")).unwrap()
+}
+
+/// What `from` (`<file>#<region>`) names: the lines between `// region: <region>`
+/// and `// endregion: <region>`, as `docs/src/components/Snippet.astro` reads them.
+fn region(from: &str) -> String {
+    let (file, name) = from.split_once('#').unwrap();
+    let source = repo_file(file);
+    source
+        .split_once(&format!("// region: {name}\n"))
+        .and_then(|(_, rest)| rest.split_once(&format!("// endregion: {name}\n")))
+        .unwrap_or_else(|| panic!("{file} has no region {name}"))
+        .0
+        .to_owned()
+}
+
+/// A README cannot import a file: each of its Rust blocks is a copy of the
+/// region the comment above it names.
+#[test]
+fn readme_rust_blocks_are_the_example_apps() {
+    let readme = repo_file("README.md");
+    let parts: Vec<_> = readme.split("```rust\n").collect();
+    assert!(parts.len() > 1, "README.md shows no Rust code");
+    for pair in parts.windows(2) {
+        let from = pair[0]
+            .strip_suffix(" -->\n")
+            .and_then(|before| before.rsplit_once("\n<!-- snippet: "))
+            .unwrap_or_else(|| panic!("README.md: a Rust block has no snippet comment"))
+            .1;
+        let block = pair[1].split_once("```\n").unwrap().0;
+        assert_eq!(
+            block,
+            region(from),
+            "README.md: the copy of {from} is stale"
+        );
+    }
+}
+
+/// The docs pages hold no Rust of their own: they render the app's regions.
+#[test]
+fn docs_pages_render_the_example_apps_code() {
+    for page in [
+        "concepts/client-access",
+        "concepts/configuration",
+        "concepts/responses",
+        "getting-started/install",
+        "getting-started/quick-start",
+    ] {
+        let text = repo_file(&format!("docs/src/content/docs/{page}.mdx"));
+        assert!(!text.contains("```rust"), "{page}: an inline Rust block");
+        let snippets: Vec<_> = text.split("<Snippet from=\"").skip(1).collect();
+        assert!(!snippets.is_empty(), "{page}: no snippet");
+        for snippet in snippets {
+            region(snippet.split_once('"').unwrap().0);
+        }
+    }
+}
