@@ -7,16 +7,12 @@ This page lists what `poli-page-rocket` exports from its crate root. The source 
 
 ## PoliPageFairing
 
-```rust
-pub struct PoliPageFairing { /* private */ }
+`pub struct PoliPageFairing`, with private fields.
 
-impl PoliPageFairing {
-    pub fn from_env() -> Self;
-    pub fn new(builder: poli_page::PoliPageBuilder) -> Self;
-    pub fn with_client(client: poli_page::PoliPage) -> Self;
-    pub fn error_handler(self, enabled: bool) -> Self;
-}
-```
+- `pub fn from_env() -> Self`
+- `pub fn new(builder: poli_page::PoliPageBuilder) -> Self`
+- `pub fn with_client(client: poli_page::PoliPage) -> Self`
+- `pub fn error_handler(self, enabled: bool) -> Self`
 
 A Rocket `Fairing` of kind `Ignite`, named `poli-page-rocket`. At ignite it builds the SDK client and inserts it into managed state as `PoliPageClient`. Ignite fails, and Rocket does not launch, when the key is missing or empty, a numeric variable does not parse, the builder rejects the options, or the fairing is attached twice. The reason is logged under the `poli_page_rocket` target.
 
@@ -24,80 +20,57 @@ A Rocket `Fairing` of kind `Ignite`, named `poli-page-rocket`. At ignite it buil
 
 ## PoliPageClient
 
-```rust
-#[derive(Clone)]
-pub struct PoliPageClient(pub poli_page::PoliPage);
+`pub struct PoliPageClient(pub poli_page::PoliPage)`, which is `Clone`.
 
-impl PoliPageClient {
-    pub fn client(&self) -> &poli_page::PoliPage;
-    pub fn render(&self) -> &poli_page::Render;
-    pub fn documents(&self) -> &poli_page::Documents;
-}
-```
+- `pub fn client(&self) -> &poli_page::PoliPage`
+- `pub fn render(&self) -> &poli_page::Render`
+- `pub fn documents(&self) -> &poli_page::Documents`
 
 The newtype held in managed state. Take it with `&State<PoliPageClient>`.
 
 ## PoliPage
 
-```rust
-pub struct PoliPage<'r>(pub &'r poli_page::PoliPage);
-```
+`pub struct PoliPage<'r>(pub &'r poli_page::PoliPage)`
 
 A request guard that yields the SDK client. Without the fairing it logs an error and forwards the request with `500`.
 
 ## PdfResponse
 
-```rust
-pub struct PdfResponse { /* private */ }
+`pub struct PdfResponse`, with private fields.
 
-impl PdfResponse {
-    pub fn bytes(body: bytes::Bytes) -> Self;
-    pub fn stream(stream: poli_page::client::PdfByteStream) -> Self;
-    pub fn filename(self, name: impl Into<String>) -> Self;
-    pub fn inline(self) -> Self;
-    pub fn cache_control(self, value: impl Into<String>) -> Self;
-}
-```
+- `pub fn bytes(body: Bytes) -> Self`, where `Bytes` is `bytes::Bytes`
+- `pub fn stream(stream: poli_page::client::PdfByteStream) -> Self`
+- `pub fn filename(self, name: impl Into<String>) -> Self`
+- `pub fn inline(self) -> Self`
+- `pub fn cache_control(self, value: impl Into<String>) -> Self`
 
 A `Responder` for `application/pdf`. Defaults: `attachment` disposition, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`. See [Responses](../../concepts/responses/).
 
 ## PreviewResponse
 
-```rust
-pub struct PreviewResponse { /* private */ }
+`pub struct PreviewResponse`, with private fields.
 
-impl PreviewResponse {
-    pub fn new(html: impl Into<String>) -> Self;
-    pub fn cache_control(self, value: impl Into<String>) -> Self;
-}
-
-impl From<poli_page::DocumentPreviewResult> for PreviewResponse { /* … */ }
-```
+- `pub fn new(html: impl Into<String>) -> Self`
+- `pub fn cache_control(self, value: impl Into<String>) -> Self`
+- `impl From<poli_page::DocumentPreviewResult> for PreviewResponse`
 
 A `Responder` for `text/html; charset=utf-8`, with the same `Cache-Control` and `X-Content-Type-Options` defaults as `PdfResponse`.
 
 ## DocumentRedirect
 
-```rust
-pub struct DocumentRedirect { /* private */ }
+`pub struct DocumentRedirect`, with private fields.
 
-impl DocumentRedirect {
-    pub fn to(url: impl Into<String>) -> Self;
-    pub fn permanent(self) -> Self;
-}
-
-impl From<&poli_page::DocumentDescriptor> for DocumentRedirect { /* … */ }
-```
+- `pub fn to(url: impl Into<String>) -> Self`
+- `pub fn permanent(self) -> Self`
+- `impl From<&poli_page::DocumentDescriptor> for DocumentRedirect`
 
 A `Responder` that answers `302`, or `308` after `permanent()`, with `Location` and `Cache-Control: private, no-store`. The `From` impl redirects to `presigned_pdf_url`.
 
 ## PoliPageError
 
-```rust
-pub struct PoliPageError(pub poli_page::Error);
+`pub struct PoliPageError(pub Error)`, where `Error` is `poli_page::Error`.
 
-impl From<poli_page::Error> for PoliPageError { /* … */ }
-```
+- `impl From<Error> for PoliPageError`
 
 The crate's error handler, see [Errors](../../production/errors/).
 

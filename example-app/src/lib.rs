@@ -60,5 +60,22 @@ pub fn fairing_with_timeout(api_key: &str) -> PoliPageFairing {
 }
 // endregion: builder
 
+// region: own-catchers
+use rocket::response::content::RawJson;
+use rocket::{catch, catchers, Request};
+
+#[catch(404)]
+fn not_found(_req: &Request<'_>) -> RawJson<&'static str> {
+    RawJson(r#"{ "error": "not found" }"#)
+}
+
+/// The app with the error handler off: a failed SDK call reaches Rocket's
+/// catchers with its status, and yours answer.
+#[must_use]
+pub fn app_with_own_catchers(fairing: PoliPageFairing) -> Rocket<Build> {
+    app(fairing.error_handler(false)).register("/", catchers![not_found])
+}
+// endregion: own-catchers
+
 #[cfg(test)]
 mod tests;

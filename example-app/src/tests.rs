@@ -9,6 +9,8 @@ use rocket::http::{ContentType, Status};
 use rocket::local::asynchronous::{Client, LocalResponse};
 use serde_json::{json, Value};
 
+mod fake_error;
+
 /// A request the fake API received.
 struct Seen {
     method: String,
@@ -135,16 +137,36 @@ fn fake_api() -> (String, Arc<Mutex<Vec<Seen>>>) {
     (base_url, seen)
 }
 
-async fn client(base_url: &str) -> Client {
+/// A fairing whose SDK client talks to the fake API at `base_url`.
+fn fake_api_fairing(base_url: &str) -> PoliPageFairing {
     let sdk = poli_page::PoliPage::builder()
         .api_key("pp_sandbox_0123456789abcdef0123456789abcdef")
         .base_url(base_url)
         .max_retries(0)
         .build()
         .unwrap();
-    Client::tracked(crate::app(PoliPageFairing::with_client(sdk)))
+    PoliPageFairing::with_client(sdk)
+}
+
+async fn client(base_url: &str) -> Client {
+    Client::tracked(crate::app(fake_api_fairing(base_url)))
         .await
         .unwrap()
+}
+
+/// With the error handler off, the app's own catcher answers the SDK's 404.
+#[rocket::async_test]
+async fn own_catchers_answer_when_the_error_handler_is_off() {
+    let (base_url, _seen) = fake_api();
+    let app = crate::app_with_own_catchers(fake_api_fairing(&base_url));
+    let c = Client::tracked(app).await.unwrap();
+
+    let r = c.get("/errors/not-found").dispatch().await;
+    assert_eq!(r.status(), Status::NotFound);
+    assert_eq!(
+        r.into_string().await.unwrap(),
+        r#"{ "error": "not found" }"#
+    );
 }
 
 #[rocket::async_test]
@@ -781,6 +803,9 @@ fn docs_pages_render_the_example_apps_code() {
         "concepts/responses",
         "getting-started/install",
         "getting-started/quick-start",
+        "production/errors",
+        "production/observability",
+        "production/testing",
     ] {
         let text = repo_file(&format!("docs/src/content/docs/{page}.mdx"));
         assert!(!text.contains("```rust"), "{page}: an inline Rust block");
@@ -789,5 +814,39 @@ fn docs_pages_render_the_example_apps_code() {
         for snippet in snippets {
             region(snippet.split_once('"').unwrap().0);
         }
+    }
+}
+
+/// The API page lists the crate's declarations as inline code: each is one
+/// `src/` declares, so a changed signature fails here.
+#[test]
+fn api_page_signatures_are_the_crates() {
+    let sources: String = [
+        "errors",
+        "fairing",
+        "state",
+        "responses/pdf",
+        "responses/preview",
+        "responses/redirect",
+    ]
+    .map(|file| repo_file(&format!("src/{file}.rs")))
+    .concat();
+    // `mut self` is how the body takes `self`, not part of the signature.
+    let sources = normalized(&sources).replace("mut self", "self");
+    let page = repo_file("docs/src/content/docs/reference/api.mdx");
+    assert!(!page.contains("```"), "reference/api: a code block");
+    let signatures: Vec<_> = page
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .filter(|code| code.starts_with("pub ") || code.starts_with("impl "))
+        .collect();
+    assert!(!signatures.is_empty(), "reference/api: no signature");
+    for signature in signatures {
+        assert!(
+            sources.contains(&format!("{signature} {{"))
+                || sources.contains(&format!("{signature};")),
+            "reference/api: src/ does not declare `{signature}`"
+        );
     }
 }

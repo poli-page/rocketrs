@@ -3,6 +3,8 @@ title: Errors
 description: How SDK errors reach your Rocket routes, the JSON answer PoliPageError gives by default and how to turn it off.
 ---
 
+import Snippet from '../../../components/Snippet.astro';
+
 Routes return `Result<T, PoliPageError>`. `PoliPageError` is a newtype around the SDK's `poli_page::Error`, and its `Responder` impl is the crate's error handler. It is on by default as soon as the fairing is attached.
 
 ## The error
@@ -32,39 +34,13 @@ Chain `.error_handler(false)` on the fairing to turn the handler off. The respon
 
 ## Example
 
-```rust
-use poli_page_rocket::{PdfResponse, PoliPageClient, PoliPageError, PoliPageFairing};
-use rocket::response::content::RawJson;
-use rocket::{catch, catchers, get, routes, Request, State};
-use serde_json::json;
+The example app's `GET /errors/not-found` asks for a template that does not exist and leaves the answer to the handler:
 
-#[get("/invoice.pdf")]
-async fn invoice(client: &State<PoliPageClient>) -> Result<PdfResponse, PoliPageError> {
-    let bytes = client
-        .render()
-        .pdf(poli_page::RenderInput {
-            project: "billing".into(),
-            template: "invoice".into(),
-            data: json!({ "invoiceNumber": "INV-001" }),
-            ..Default::default()
-        })
-        .await?;
-    Ok(PdfResponse::bytes(bytes))
-}
+<Snippet from="example-app/src/routes/errors.rs#not-found" />
 
-#[catch(404)]
-fn not_found(_req: &Request<'_>) -> RawJson<&'static str> {
-    RawJson(r#"{ "error": "not found" }"#)
-}
+With the handler off, your catcher answers the same `404`. `app` mounts the app's routes, see [Quick start](../../getting-started/quick-start/):
 
-#[rocket::launch]
-fn rocket() -> _ {
-    rocket::build()
-        .attach(PoliPageFairing::from_env().error_handler(false))
-        .mount("/", routes![invoice])
-        .register("/", catchers![not_found])
-}
-```
+<Snippet from="example-app/src/lib.rs#own-catchers" />
 
 ## See also
 
