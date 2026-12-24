@@ -15,16 +15,26 @@
 //! before Rocket starts and fills in any variable the shell has not already
 //! exported (the shell wins).
 
+// region: tracing
+use tracing_subscriber::EnvFilter;
+
+/// `RUST_LOG` wins. Without it: `info`, and the integration's events from
+/// `debug`.
+fn init_tracing() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "info,poli_page_rocket=debug".into()),
+        )
+        .init();
+}
+// endregion: tracing
+
 #[rocket::main]
 async fn main() -> Result<(), rocket::Error> {
     let _ = dotenvy::from_path(".env");
 
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info,poli_page_rocket=debug".into()),
-        )
-        .init();
+    init_tracing();
 
     poli_page_rocket_example_app::rocket()
         .launch()

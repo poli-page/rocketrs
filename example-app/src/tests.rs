@@ -9,6 +9,8 @@ use rocket::http::{ContentType, Status};
 use rocket::local::asynchronous::{Client, LocalResponse};
 use serde_json::{json, Value};
 
+mod fake_error;
+
 /// A request the fake API received.
 struct Seen {
     method: String,
@@ -135,16 +137,36 @@ fn fake_api() -> (String, Arc<Mutex<Vec<Seen>>>) {
     (base_url, seen)
 }
 
-async fn client(base_url: &str) -> Client {
+/// A fairing whose SDK client talks to the fake API at `base_url`.
+fn fake_api_fairing(base_url: &str) -> PoliPageFairing {
     let sdk = poli_page::PoliPage::builder()
         .api_key("pp_sandbox_0123456789abcdef0123456789abcdef")
         .base_url(base_url)
         .max_retries(0)
         .build()
         .unwrap();
-    Client::tracked(crate::app(PoliPageFairing::with_client(sdk)))
+    PoliPageFairing::with_client(sdk)
+}
+
+async fn client(base_url: &str) -> Client {
+    Client::tracked(crate::app(fake_api_fairing(base_url)))
         .await
         .unwrap()
+}
+
+/// With the error handler off, the app's own catcher answers the SDK's 404.
+#[rocket::async_test]
+async fn own_catchers_answer_when_the_error_handler_is_off() {
+    let (base_url, _seen) = fake_api();
+    let app = crate::app_with_own_catchers(fake_api_fairing(&base_url));
+    let c = Client::tracked(app).await.unwrap();
+
+    let r = c.get("/errors/not-found").dispatch().await;
+    assert_eq!(r.status(), Status::NotFound);
+    assert_eq!(
+        r.into_string().await.unwrap(),
+        r#"{ "error": "not found" }"#
+    );
 }
 
 #[rocket::async_test]
@@ -781,6 +803,9 @@ fn docs_pages_render_the_example_apps_code() {
         "concepts/responses",
         "getting-started/install",
         "getting-started/quick-start",
+        "production/errors",
+        "production/observability",
+        "production/testing",
     ] {
         let text = repo_file(&format!("docs/src/content/docs/{page}.mdx"));
         assert!(!text.contains("```rust"), "{page}: an inline Rust block");
@@ -790,4 +815,56 @@ fn docs_pages_render_the_example_apps_code() {
             region(snippet.split_once('"').unwrap().0);
         }
     }
+}
+
+/// The API page lists the crate's declarations as inline code: each is one
+/// the file of its section's type declares, so a changed signature fails here.
+#[test]
+fn api_page_signatures_are_the_crates() {
+    let page = repo_file("docs/src/content/docs/reference/api.mdx");
+    assert!(!page.contains("```"), "reference/api: a code block");
+    let mut checked = 0;
+    for (item, file) in [
+        ("PoliPageFairing", "fairing"),
+        ("PoliPageClient", "state"),
+        ("PoliPage", "state"),
+        ("PdfResponse", "responses/pdf"),
+        ("PreviewResponse", "responses/preview"),
+        ("DocumentRedirect", "responses/redirect"),
+        ("PoliPageError", "errors"),
+    ] {
+        // `mut self` is how the body takes `self`, not part of the signature;
+        // `&mut self` is, and stays.
+        let source =
+            normalized(&repo_file(&format!("src/{file}.rs"))).replace("(mut self", "(self");
+        let (_, rest) = page.split_once(&format!("\n## {item}\n")).unwrap();
+        let signatures = inline_signatures(rest.split("\n## ").next().unwrap());
+        assert!(
+            !signatures.is_empty(),
+            "reference/api: {item} has no signature"
+        );
+        for signature in &signatures {
+            assert!(
+                source.contains(&format!("{signature} {{"))
+                    || source.contains(&format!("{signature};")),
+                "reference/api: src/{file}.rs does not declare `{signature}`"
+            );
+        }
+        checked += signatures.len();
+    }
+    assert_eq!(
+        checked,
+        inline_signatures(&page).len(),
+        "reference/api: a signature outside the sections checked above"
+    );
+}
+
+/// The inline code spans of `markdown` that are Rust declarations.
+fn inline_signatures(markdown: &str) -> Vec<&str> {
+    markdown
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .filter(|code| code.starts_with("pub ") || code.starts_with("impl "))
+        .collect()
 }

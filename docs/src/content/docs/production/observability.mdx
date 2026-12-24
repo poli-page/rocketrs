@@ -3,6 +3,8 @@ title: Observability
 description: The tracing events poli-page-rocket emits for SDK retries and terminal errors, under the poli_page_rocket target.
 ---
 
+import Snippet from '../../../components/Snippet.astro';
+
 The fairing bridges two SDK events to the `tracing` crate. You see them with any `tracing` subscriber, filtered by the `poli_page_rocket` target.
 
 ## Signals
@@ -18,16 +20,9 @@ The fairing also logs under the same target when ignite fails (a missing key, an
 
 ## Example
 
-```rust
-use tracing_subscriber::EnvFilter;
+The example app sets up its subscriber before Rocket launches. To keep only the integration's events at `warn` and above, run it with `RUST_LOG=info,poli_page_rocket=warn`.
 
-fn init_tracing() {
-    // Keep the integration's events at warn and above, everything else at info.
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::new("info,poli_page_rocket=warn"))
-        .init();
-}
-```
+<Snippet from="example-app/src/main.rs#tracing" />
 
 ## See also
 
