@@ -6,7 +6,7 @@ All notable changes to `poli-page-rocket` are documented here. Format follows [K
 
 ### Changed
 
-- Follows `poli-page/sdk-rust` main at `902aced9`, version 0.29, up from 0.17 (API contract v0.29.0-dev.6, `4ee1ce94`, up from v0.23.0), taken by git revision in the crate and in the example app until the SDK release that carries it. `sdk.pin` records the revision and `api-contract.pin` moves with it.
+- Follows `poli-page/sdk-rust` main at `2c06a657`, version 0.29, up from 0.17 (API contract v0.29.0, `9452b339`, up from v0.23.0), taken by git revision in the crate and in the example app until the SDK release that carries it. `sdk.pin` records the revision and `api-contract.pin` moves with it.
 - Example app: `POST /documents` answers the whole document descriptor (and `id`), and `GET /documents/<id>/verify` answers `{ matches }` without `sha256`, as the contract's cases expect. The descriptor includes the SDK's `diagnostics`.
 - Example app: new routes for the contract's cases: `GET /render/preview`, `GET /documents/<id>/proof`, `GET /documents/<id>/verify` and `GET /me`.
 - Example app: `GET /` serves the shared Poli Page demo explorer, with `GET /demo-manifest.json` for its calls; the kit files move from `/static` to `/poli-demo`. `POST /documents` also answers `id` (same value as `documentId`), the key the explorer reads.
