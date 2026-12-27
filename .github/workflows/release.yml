@@ -88,6 +88,21 @@ jobs:
           TAG: ${{ steps.resolve.outputs.tag }}
         run: ./scripts/check-release-versions.sh "$TAG"
 
+      # The required SDK X.Y must be on crates.io before the package that needs it ships:
+      # a constraint it cannot resolve would break every install.
+      - name: The required SDK's major.minor is on crates.io
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          version="$TAG"
+          minor=$(cut -d. -f1,2 <<<"${version#v}")
+          versions=$(curl -fsSL --retry 3 -A 'poli-page-release-workflow (github.com/poli-page/rocketrs)' https://crates.io/api/v1/crates/poli-page/versions | jq -r '.versions[].num')
+          grep -qE "^${minor//./\\.}\.[0-9]+$" <<<"$versions" || {
+            echo "::error::poli-page $minor.x is not on crates.io: release the SDK first"
+            exit 1
+          }
+
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets --all-features --locked -- -D warnings
       - run: cargo doc --no-deps --all-features --locked
