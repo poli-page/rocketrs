@@ -706,7 +706,7 @@ static CHECK_CONSUMER: LazyLock<Result<PathBuf, String>> = LazyLock::new(|| {
         "https://raw.githubusercontent.com/poli-page/api-contract/{commit}/check-consumer.py"
     );
     let curl = Command::new("curl")
-        .args(["-fsSL", "--retry", "3", "--max-time", "60", "-o"])
+        .args(["-fsSL", "--retry", "12", "--retry-delay", "5", "--retry-max-time", "90", "--max-time", "60", "-o"])
         .arg(&script)
         .arg(&url)
         .status()
