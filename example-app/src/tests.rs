@@ -477,21 +477,19 @@ async fn pdf_routes_name_the_download_after_the_template() {
     }
 }
 
-/// Thumbnails pass `width` and `format` to the SDK; with neither, the width
-/// stays at the demo's 200 and no format is sent.
+/// Thumbnails send the SDK only the `width` and `format` the query has; the
+/// API validates the width's range.
 #[rocket::async_test]
 async fn thumbnails_pass_width_and_format_to_the_sdk() {
     let cases = [
-        ("", json!({ "thumbnails": { "width": 200 } })),
+        ("", json!({})),
         ("?width=64", json!({ "thumbnails": { "width": 64 } })),
         (
             "?width=1200&format=webp",
             json!({ "thumbnails": { "width": 1200, "format": "webp" } }),
         ),
-        (
-            "?format=png",
-            json!({ "thumbnails": { "width": 200, "format": "png" } }),
-        ),
+        ("?width=1500", json!({ "thumbnails": { "width": 1500 } })),
+        ("?format=png", json!({ "thumbnails": { "format": "png" } })),
         (
             "?format=jpeg&width=300",
             json!({ "thumbnails": { "width": 300, "format": "jpeg" } }),
@@ -514,16 +512,20 @@ async fn thumbnails_pass_width_and_format_to_the_sdk() {
     }
 }
 
-/// An out-of-range `width` or an unknown `format` answers 400 with a JSON
-/// body, and the API is not called.
+/// A `width` that is not a `u32` or an unknown `format` answers 400 with a
+/// JSON body, and the API is not called.
 #[rocket::async_test]
 async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
     let cases = [
-        ("?width=63", "width"),
-        ("?width=1201", "width"),
-        ("?width=0", "width"),
-        ("?width=wide", "width"),
+        ("?width=abc", "width"),
+        ("?width=1.5", "width"),
+        ("?width=", "width"),
         ("?width=-5", "width"),
+        // u32::MAX + 1: the message names the bound.
+        (
+            "?width=4294967296",
+            "width must be an integer from 0 to 4294967295",
+        ),
         ("?format=gif", "format"),
         ("?format=PNG", "format"),
     ];
@@ -548,6 +550,7 @@ async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
         let body: Value = serde_json::from_str(&r.into_string().await.unwrap()).unwrap();
         assert_eq!(body["code"], "VALIDATION_ERROR", "{query}");
         assert_eq!(body["status"], 400, "{query}");
+        assert_eq!(body.get("requestId"), Some(&Value::Null), "{query}");
         assert!(
             body["message"].as_str().unwrap().contains(field),
             "{query}: {body}"

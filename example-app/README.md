@@ -41,7 +41,7 @@ POLI_PAGE_API_KEY=pp_sandbox_... cargo run --bin quick_start
 | POST | `/documents` | `Json`: the descriptor's fields (`documentId`, `pageCount`, `sizeBytes`, `presignedPdfUrl`, …) and `id` after `render().document` (`id` is the key the demo explorer reads, the same value as `documentId`) |
 | GET | `/documents/<id>` | `DocumentRedirect` (302 → presigned S3 URL; the explorer page fetches it from the browser, where S3's missing CORS headers make it show `Failed`: call it with `curl -L` or open it in a tab) |
 | GET | `/documents/<id>/preview` | `PreviewResponse` |
-| GET | `/documents/<id>/thumbnails` | `Json<Vec<Thumbnail>>`; optional `width` (64 to 1200, default 200) and `format` (`png`, `jpeg`, `webp`), anything else answers `400` JSON |
+| GET | `/documents/<id>/thumbnails` | `Json<Vec<Thumbnail>>`; optional `width` (an integer; the API validates its range) and `format` (`png`, `jpeg`, `webp`), each sent only when the query has it; a `width` that is not an integer from 0 to 4294967295 or another `format` answers `400` JSON |
 | GET | `/documents/<id>/proof` | `Json` `{ jws, proof }` after `documents().proof` (the signed proof of the stored PDF) |
 | GET | `/documents/<id>/verify` | `Json` `{ matches }`: the document's hash from `documents().get`, looked up with `documents().verify` |
 | GET | `/me` | `Json` `{ auth, key, org }` after `auth().whoami` (never the key's secret) |

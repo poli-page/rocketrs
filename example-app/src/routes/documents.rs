@@ -62,11 +62,6 @@ pub async fn delete(id: &str, sdk: PoliPage<'_>) -> Result<Status, PoliPageError
 }
 // endregion: delete
 
-/// Smallest and largest `width` the thumbnails route accepts.
-const WIDTH_RANGE: std::ops::RangeInclusive<u32> = 64..=1200;
-/// Width used when the query has none.
-const DEFAULT_WIDTH: u32 = 200;
-
 /// A `400 VALIDATION_ERROR` through the crate's error handler, same as the
 /// API's own validation errors.
 fn bad_request(message: String) -> PoliPageError {
@@ -83,20 +78,10 @@ fn thumbnail_options(
     width: Option<&str>,
     format: Option<&str>,
 ) -> Result<ThumbnailOptions, PoliPageError> {
-    let width = match width {
-        None => DEFAULT_WIDTH,
-        Some(w) => w
-            .parse::<u32>()
-            .ok()
-            .filter(|w| WIDTH_RANGE.contains(w))
-            .ok_or_else(|| {
-                bad_request(format!(
-                    "width must be an integer from {} to {}",
-                    WIDTH_RANGE.start(),
-                    WIDTH_RANGE.end()
-                ))
-            })?,
-    };
+    let width = width
+        .map(str::parse::<u32>)
+        .transpose()
+        .map_err(|_| bad_request(format!("width must be an integer from 0 to {}", u32::MAX)))?;
     let format = match format {
         None => None,
         Some("png") => Some(ThumbnailFormat::Png),
@@ -105,8 +90,9 @@ fn thumbnail_options(
         Some(_) => return Err(bad_request("format must be png, jpeg or webp".to_owned())),
     };
     Ok(ThumbnailOptions {
+        width,
         format,
-        ..ThumbnailOptions::new().width(width)
+        ..ThumbnailOptions::new()
     })
 }
 
