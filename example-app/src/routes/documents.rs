@@ -81,7 +81,7 @@ fn thumbnail_options(
     let width = width
         .map(str::parse::<u32>)
         .transpose()
-        .map_err(|_| bad_request("width must be a non-negative integer".to_owned()))?;
+        .map_err(|_| bad_request(format!("width must be an integer from 0 to {}", u32::MAX)))?;
     let format = match format {
         None => None,
         Some("png") => Some(ThumbnailFormat::Png),

@@ -512,7 +512,7 @@ async fn thumbnails_pass_width_and_format_to_the_sdk() {
     }
 }
 
-/// A `width` that is not an integer or an unknown `format` answers 400 with a
+/// A `width` that is not a `u32` or an unknown `format` answers 400 with a
 /// JSON body, and the API is not called.
 #[rocket::async_test]
 async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
@@ -521,6 +521,11 @@ async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
         ("?width=1.5", "width"),
         ("?width=", "width"),
         ("?width=-5", "width"),
+        // u32::MAX + 1: the message names the bound.
+        (
+            "?width=4294967296",
+            "width must be an integer from 0 to 4294967295",
+        ),
         ("?format=gif", "format"),
         ("?format=PNG", "format"),
     ];
