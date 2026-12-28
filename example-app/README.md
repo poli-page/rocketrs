@@ -44,7 +44,7 @@ POLI_PAGE_API_KEY=pp_sandbox_... cargo run --bin quick_start
 | GET | `/documents/<id>/thumbnails` | `Json<Vec<Thumbnail>>`; optional `width` (an integer; the API validates its range) and `format` (`png`, `jpeg`, `webp`), each sent only when the query has it; a `width` that is not an integer from 0 to 4294967295 or another `format` answers `400` JSON |
 | GET | `/documents/<id>/proof` | `Json` `{ jws, proof }` after `documents().proof` (the signed proof of the stored PDF) |
 | GET | `/documents/<id>/verify` | `Json` `{ matches }`: the document's hash from `documents().get`, looked up with `documents().verify` |
-| GET | `/me` | `Json` `{ auth, key, org }` after `auth.whoami` (never the key's secret) |
+| GET | `/me` | `Json` `{ auth, key, org }` after `auth().whoami` (never the key's secret) |
 | DELETE | `/documents/<id>` | 204 No Content |
 | GET | `/errors/not-found` | Renders template `does-not-exist`; the crate's error handler answers `404` with the SDK error's `to_payload()`: `{ code: "TEMPLATE_NOT_FOUND", message, status: 404, requestId }` |
 

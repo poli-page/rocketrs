@@ -17,16 +17,22 @@ impl PoliPageClient {
         &self.0
     }
 
-    /// Borrow the `render` namespace (`pdf`, `pdf_stream`, `document`).
+    /// Borrow the `render` namespace. Its methods are listed on [`poli_page::Render`].
     #[must_use = "borrowing the render namespace has no effect on its own"]
     pub fn render(&self) -> &poli_page::Render {
         &self.0.render
     }
 
-    /// Borrow the `documents` namespace (`get`, `preview`, `thumbnails`, `delete`).
+    /// Borrow the `documents` namespace. Its methods are listed on [`poli_page::Documents`].
     #[must_use = "borrowing the documents namespace has no effect on its own"]
     pub fn documents(&self) -> &poli_page::Documents {
         &self.0.documents
+    }
+
+    /// Borrow the `auth` namespace. Its methods are listed on [`poli_page::Auth`].
+    #[must_use = "borrowing the auth namespace has no effect on its own"]
+    pub fn auth(&self) -> &poli_page::Auth {
+        &self.0.auth
     }
 }
 

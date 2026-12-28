@@ -124,7 +124,7 @@ pub fn fairing_with_timeout(api_key: &str) -> PoliPageFairing {
 | Symbol | Purpose |
 |---|---|
 | `PoliPageFairing` | Rocket fairing; builds the SDK client at ignite and inserts it into managed state. |
-| `PoliPageClient` | Newtype wrapping `poli_page::PoliPage`; resolved via `&State<PoliPageClient>`. |
+| `PoliPageClient` | Newtype wrapping `poli_page::PoliPage`; resolved via `&State<PoliPageClient>`. `render()`, `documents()` and `auth()` borrow the [SDK's namespaces](https://docs.rs/poli-page/latest/poli_page/client/struct.PoliPage.html). |
 | `PoliPage<'_>` | Optional request guard that yields `&poli_page::PoliPage`. |
 | `PdfResponse` | `Responder` for PDF bytes or chunked streams, with RFC 5987 `Content-Disposition`. |
 | `PreviewResponse` | `Responder` for the stored HTML of a rendered document (`documents.preview`), or any HTML `String`. |
@@ -199,7 +199,7 @@ A self-contained Rocket 0.5 binary lives in [`example-app/`](example-app/). It c
 | `GET` | `/documents/{id}/proof` | `documents().proof` |
 | `GET` | `/documents/{id}/verify` | `documents().get`, then `documents().verify` |
 | `DELETE` | `/documents/{id}` | `documents().delete` |
-| `GET` | `/me` | `auth.whoami` |
+| `GET` | `/me` | `auth().whoami` |
 | `GET` | `/errors/not-found` | `render().pdf` of a missing template |
 
 ```bash

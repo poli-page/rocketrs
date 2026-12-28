@@ -4,6 +4,10 @@ All notable changes to `poli-page-rocket` are documented here. Format follows [K
 
 ## [Unreleased]
 
+### Added
+
+- `PoliPageClient::auth()` borrows the SDK's `auth` namespace, beside `render()` and `documents()`. The example app's `GET /me` uses it, and the docs link to the SDK's API reference in place of method lists.
+
 ### Changed
 
 - Follows `poli-page/sdk-rust` main at `3c9bcd36`, version 0.31, up from 0.17 (API contract v0.31.0, `3a5bd0e4`, up from v0.23.0), taken by git revision in the crate and in the example app until the SDK release that carries it. `sdk.pin` records the revision and `api-contract.pin` moves with it.

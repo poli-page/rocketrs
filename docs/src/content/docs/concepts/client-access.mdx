@@ -9,11 +9,14 @@ The fairing inserts the SDK client into Rocket's managed state as `PoliPageClien
 
 ## PoliPageClient
 
-`&State<PoliPageClient>` is the canonical Rocket pattern. `PoliPageClient` is a newtype around `poli_page::PoliPage`. It is `Clone + Send + Sync + 'static`, and cloning is cheap because the SDK client is `Arc`-internal. It has three accessors:
+`&State<PoliPageClient>` is the canonical Rocket pattern. `PoliPageClient` is a newtype around `poli_page::PoliPage`. It is `Clone + Send + Sync + 'static`, and cloning is cheap because the SDK client is `Arc`-internal. It has four accessors:
 
 - `client()` borrows the underlying `poli_page::PoliPage`.
-- `render()` borrows the `render` namespace: `pdf`, `pdf_stream` and `document`.
-- `documents()` borrows the `documents` namespace: `get`, `preview`, `thumbnails` and `delete`.
+- `render()` borrows the `render` namespace.
+- `documents()` borrows the `documents` namespace.
+- `auth()` borrows the `auth` namespace.
+
+The [SDK's API reference](https://docs.rs/poli-page/latest/poli_page/client/struct.PoliPage.html) lists each namespace and its methods.
 
 The wrapped client is also a public field, `client.0`.
 
