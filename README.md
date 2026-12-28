@@ -199,7 +199,7 @@ A self-contained Rocket 0.5 binary lives in [`example-app/`](example-app/). It c
 | `GET` | `/documents/{id}/proof` | `documents().proof` |
 | `GET` | `/documents/{id}/verify` | `documents().get`, then `documents().verify` |
 | `DELETE` | `/documents/{id}` | `documents().delete` |
-| `GET` | `/me` | `auth.whoami` |
+| `GET` | `/me` | `auth().whoami` |
 | `GET` | `/errors/not-found` | `render().pdf` of a missing template |
 
 ```bash

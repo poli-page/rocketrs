@@ -114,7 +114,7 @@
 			"id": "auth-whoami",
 			"group": "Documents",
 			"label": "Who am I",
-			"call": "auth.whoami",
+			"call": "auth().whoami",
 			"method": "GET",
 			"route": "/me",
 			"fields": [],
