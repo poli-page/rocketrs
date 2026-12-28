@@ -118,7 +118,7 @@
 			"method": "GET",
 			"route": "/me",
 			"fields": [],
-			"code": "let me = client.client().auth.whoami().await?;"
+			"code": "let me = client.auth().whoami().await?;"
 		},
 		{
 			"id": "documents-delete",

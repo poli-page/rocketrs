@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 #[get("/me")]
 pub async fn whoami(client: &State<PoliPageClient>) -> Result<Json<Value>, PoliPageError> {
-    let me = client.client().auth.whoami().await?;
+    let me = client.auth().whoami().await?;
     // WhoAmI is Deserialize-only in the SDK; map by hand. The API key's
     // secret is never part of it.
     Ok(Json(json!({

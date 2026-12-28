@@ -25,6 +25,7 @@ A Rocket `Fairing` of kind `Ignite`, named `poli-page-rocket`. At ignite it buil
 - `pub fn client(&self) -> &poli_page::PoliPage`
 - `pub fn render(&self) -> &poli_page::Render`
 - `pub fn documents(&self) -> &poli_page::Documents`
+- `pub fn auth(&self) -> &poli_page::Auth`
 
 The newtype held in managed state. Take it with `&State<PoliPageClient>`.
 
