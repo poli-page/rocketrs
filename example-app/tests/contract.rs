@@ -778,6 +778,22 @@ fn docs_cover_the_demo_routes() -> Result<(), String> {
     }
 }
 
+/// `check-consumer.py pins` passes: the SDK commit `sdk.pin` names tests the
+/// contract `api-contract.pin` names.
+fn sdk_pin_tests_the_pinned_contract() -> Result<(), String> {
+    let (code, output) = exit_and_output(
+        Command::new("python3")
+            .arg(CHECK_CONSUMER.as_ref()?)
+            .args(["pins", "--sdk", "poli-page/sdk-rust"])
+            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("..")),
+    )?;
+    if code == Some(0) {
+        Ok(())
+    } else {
+        Err(format!("check-consumer.py pins: exit {code:?}\n{output}"))
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Demo manifest
 // ---------------------------------------------------------------------------
@@ -964,6 +980,10 @@ fn trials(passed: &Arc<Mutex<Ids>>) -> (Vec<Trial>, Ids) {
     trials.push(Trial::test(
         "api_contract::docs_cover_the_demo_routes",
         || docs_cover_the_demo_routes().map_err(Failed::from),
+    ));
+    trials.push(Trial::test(
+        "api_contract::sdk_pin_tests_the_pinned_contract",
+        || sdk_pin_tests_the_pinned_contract().map_err(Failed::from),
     ));
     (trials, required)
 }
