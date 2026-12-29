@@ -129,3 +129,13 @@ jobs:
           # falls back to its default base URL.
           if [ -z "$POLI_PAGE_BASE_URL" ]; then unset POLI_PAGE_BASE_URL; fi
           cargo test -- --ignored
+
+  # One check that sums up the PR jobs: the name the `main` ruleset requires for merges
+  # (the matrix names change with the versions tested).
+  ci:
+    if: always()
+    needs: [test, coverage]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test.result }}" = success
+      - run: test "${{ needs.coverage.result }}" = success
