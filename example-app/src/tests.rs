@@ -516,20 +516,20 @@ async fn thumbnails_pass_width_and_format_to_the_sdk() {
 /// JSON body, and the API is not called.
 #[rocket::async_test]
 async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
+    // Not an integer: the message the API contract's case expects.
+    let integer = "width must be an integer";
+    let range = "width must be an integer from 0 to 4294967295";
     let cases = [
-        ("?width=abc", "width"),
-        ("?width=1.5", "width"),
-        ("?width=", "width"),
-        ("?width=-5", "width"),
-        // u32::MAX + 1: the message names the bound.
-        (
-            "?width=4294967296",
-            "width must be an integer from 0 to 4294967295",
-        ),
-        ("?format=gif", "format"),
-        ("?format=PNG", "format"),
+        ("?width=abc", integer),
+        ("?width=1.5", integer),
+        ("?width=", integer),
+        // Outside `u32`: the message names the bounds.
+        ("?width=-5", range),
+        ("?width=4294967296", range),
+        ("?format=gif", "format must be png, jpeg or webp"),
+        ("?format=PNG", "format must be png, jpeg or webp"),
     ];
-    for (query, field) in cases {
+    for (query, message) in cases {
         let (base_url, seen) = fake_api();
         let c = client(&base_url).await;
         let r = c
@@ -551,10 +551,7 @@ async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
         assert_eq!(body["code"], "VALIDATION_ERROR", "{query}");
         assert_eq!(body["status"], 400, "{query}");
         assert_eq!(body.get("requestId"), Some(&Value::Null), "{query}");
-        assert!(
-            body["message"].as_str().unwrap().contains(field),
-            "{query}: {body}"
-        );
+        assert_eq!(body["message"], message, "{query}");
         assert!(
             seen.lock().unwrap().is_empty(),
             "{query}: the API was called"

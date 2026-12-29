@@ -79,9 +79,15 @@ fn thumbnail_options(
     format: Option<&str>,
 ) -> Result<ThumbnailOptions, PoliPageError> {
     let width = width
-        .map(str::parse::<u32>)
-        .transpose()
-        .map_err(|_| bad_request(format!("width must be an integer from 0 to {}", u32::MAX)))?;
+        .map(|width| {
+            let width: i64 = width
+                .parse()
+                .map_err(|_| bad_request("width must be an integer".to_owned()))?;
+            u32::try_from(width).map_err(|_| {
+                bad_request(format!("width must be an integer from 0 to {}", u32::MAX))
+            })
+        })
+        .transpose()?;
     let format = match format {
         None => None,
         Some("png") => Some(ThumbnailFormat::Png),

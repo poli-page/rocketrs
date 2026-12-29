@@ -58,7 +58,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 /// The contract layout this file reads.
-const KNOWN_FORMAT_VERSION: u64 = 4;
+const KNOWN_FORMAT_VERSION: u64 = 6;
 
 /// The app's API key: an environment key, `pp_sandbox_` + 32 hex.
 const TEST_API_KEY: &str = "pp_sandbox_0123456789abcdef0123456789abcdef";
@@ -67,7 +67,7 @@ const TEST_API_KEY: &str = "pp_sandbox_0123456789abcdef0123456789abcdef";
 const CASE_TIMEOUT: Duration = Duration::from_mins(1);
 
 // ---------------------------------------------------------------------------
-// Contract format 4 (README of poli-page/api-contract)
+// Contract format 6 (README of poli-page/api-contract)
 // ---------------------------------------------------------------------------
 
 #[derive(Deserialize)]
