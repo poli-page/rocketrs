@@ -526,6 +526,9 @@ async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
         // Outside `u32`: the message names the bounds.
         ("?width=-5", range),
         ("?width=4294967296", range),
+        // Past `i64` in either direction: still an integer.
+        ("?width=9223372036854775808", range),
+        ("?width=-9223372036854775809", range),
         ("?format=gif", "format must be png, jpeg or webp"),
         ("?format=PNG", "format must be png, jpeg or webp"),
     ];
