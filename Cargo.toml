@@ -26,7 +26,7 @@ name = "poli_page_rocket"
 path = "src/lib.rs"
 
 [dependencies]
-poli-page    = { git = "https://github.com/poli-page/sdk-rust", rev = "3c9bcd36a5919db91fb82c2c7e20ce43cf048128", version = "0.31" }
+poli-page    = { git = "https://github.com/poli-page/sdk-rust", rev = "942fb66dc633f4b9fb03ad3c0fc8169a5a3f9666", version = "0.32" }
 rocket       = { version = "0.5", default-features = false }
 tracing      = "0.1"
 bytes        = "1.7"

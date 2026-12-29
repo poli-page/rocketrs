@@ -6,6 +6,7 @@ use rocket::http::Status;
 use rocket::serde::json::Json;
 use rocket::{delete, get, post, State};
 use serde_json::{json, Value};
+use std::num::IntErrorKind;
 
 use super::render::DemoParams;
 
@@ -78,10 +79,22 @@ fn thumbnail_options(
     width: Option<&str>,
     format: Option<&str>,
 ) -> Result<ThumbnailOptions, PoliPageError> {
+    let out_of_range = || bad_request(format!("width must be an integer from 0 to {}", u32::MAX));
     let width = width
-        .map(str::parse::<u32>)
-        .transpose()
-        .map_err(|_| bad_request(format!("width must be an integer from 0 to {}", u32::MAX)))?;
+        .map(|width| match width.parse::<i64>() {
+            Ok(width) => u32::try_from(width).map_err(|_| out_of_range()),
+            // An integer too large for `i64` is still an integer.
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    IntErrorKind::PosOverflow | IntErrorKind::NegOverflow
+                ) =>
+            {
+                Err(out_of_range())
+            }
+            Err(_) => Err(bad_request("width must be an integer".to_owned())),
+        })
+        .transpose()?;
     let format = match format {
         None => None,
         Some("png") => Some(ThumbnailFormat::Png),
