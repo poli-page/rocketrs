@@ -134,6 +134,7 @@ jobs:
   # (the matrix names change with the versions tested).
   ci:
     if: always()
+    permissions: {}
     needs: [test, coverage]
     runs-on: ubuntu-latest
     steps:
