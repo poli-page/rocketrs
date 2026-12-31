@@ -758,6 +758,18 @@ fn manifest_fields_are_ones_the_kit_draws() {
 }
 
 #[test]
+fn manifest_lists_whoami_under_identity() {
+    let manifest = manifest();
+    let whoami = manifest["calls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|call| call["id"] == "auth-whoami")
+        .unwrap();
+    assert_eq!(whoami["group"], "Identity");
+}
+
+#[test]
 fn poli_demo_files_match_their_stamp() {
     use sha2::{Digest, Sha256};
 
