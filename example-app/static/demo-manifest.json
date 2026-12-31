@@ -84,7 +84,7 @@
 			"call": "documents().thumbnails",
 			"method": "GET",
 			"route": "/documents/{id}/thumbnails",
-			"fields": ["width", "format"],
+			"fields": ["shortSide", "format"],
 			"needsDocument": true,
 			"code": "let result = client.documents().thumbnails(id, Some(options)).await?;"
 		},

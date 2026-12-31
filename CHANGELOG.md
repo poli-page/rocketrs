@@ -7,16 +7,17 @@ All notable changes to `poli-page-rocket` are documented here. Format follows [K
 ### Added
 
 - `PoliPageClient::auth()` borrows the SDK's `auth` namespace, beside `render()` and `documents()`. The example app's `GET /me` uses it, and the docs link to the SDK's API reference in place of method lists.
+- `ThumbnailOptions` has `short_side`, from the new SDK: the short side of each page in pixels. Its `width` is deprecated, and the API refuses both together. A `ThumbnailOptions` literal that names every field needs the new one, or `..Default::default()`.
 
 ### Changed
 
-- Follows `poli-page/sdk-rust` main at `9ea72b7e`, version 0.32, up from 0.17 (API contract v0.32.0-dev.11, `252e384b`, up from v0.23.0), taken by git revision in the crate and in the example app until the SDK release that carries it. `sdk.pin` records the revision and `api-contract.pin` moves with it.
+- Follows `poli-page/sdk-rust` main at `3858e3a5`, version 0.32, up from 0.17 (API contract v0.32.0, `b80dea42`, up from v0.23.0), taken by git revision in the crate and in the example app until the SDK release that carries it. `sdk.pin` records the revision and `api-contract.pin` moves with it.
 - A render the API refuses with `422 UNSUPPORTED_FEATURE` (the template uses something the renderer does not support) reaches the client as a `422` with that `code`, as the contract's cases expect.
 - Example app: `POST /documents` answers the whole document descriptor (and `id`), and `GET /documents/<id>/verify` answers `{ matches }` without `sha256`, as the contract's cases expect. The descriptor includes the SDK's `diagnostics`.
 - Example app: new routes for the contract's cases: `GET /render/preview`, `GET /documents/<id>/proof`, `GET /documents/<id>/verify` and `GET /me`.
 - Example app: `GET /` serves the shared Poli Page demo explorer, with `GET /demo-manifest.json` for its calls; the kit files move from `/static` to `/poli-demo`. `POST /documents` also answers `id` (same value as `documentId`), the key the explorer reads.
 - Example app: the explorer's manifest lists `GET /me` ("Who am I"), and the contract tests fail when the manifest's calls differ from the contract's demo routes.
-- Example app: `GET /documents/<id>/thumbnails` sends only the `width` and `format` the query has. It no longer defaults `width` to 200 or refuses widths outside 64 to 1200: the API validates the range. A `width` that is not an integer answers `400` with the message `width must be an integer`, as the contract's cases expect.
+- Example app: `GET /documents/<id>/thumbnails` takes `shortSide` in place of `width`, which the API deprecates and the route now ignores. It sends only the `shortSide` and `format` the query has, with no default size (was 200) and no 64 to 1200 limit: the API validates the range. A `shortSide` that is not an integer answers `400` with the message `shortSide must be an integer`, as the contract's cases expect.
 - Docs: the README and the docs pages for install, quick start, client access, configuration, responses, errors, observability and testing show the example app's own code, the API page lists signatures that the app's tests compare with `src/`, and the contract tests fail when the README or the docs site leaves out a demo route. In the example app, `DELETE /documents/<id>` takes the `PoliPage` request guard, `fairing_with_timeout` shows configuration in code and `app_with_own_catchers` shows the error handler turned off.
 
 ## [0.17.1] - 2026-12-01

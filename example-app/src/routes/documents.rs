@@ -76,13 +76,18 @@ fn bad_request(message: String) -> PoliPageError {
 }
 
 fn thumbnail_options(
-    width: Option<&str>,
+    short_side: Option<&str>,
     format: Option<&str>,
 ) -> Result<ThumbnailOptions, PoliPageError> {
-    let out_of_range = || bad_request(format!("width must be an integer from 0 to {}", u32::MAX));
-    let width = width
-        .map(|width| match width.parse::<i64>() {
-            Ok(width) => u32::try_from(width).map_err(|_| out_of_range()),
+    let out_of_range = || {
+        bad_request(format!(
+            "shortSide must be an integer from 0 to {}",
+            u32::MAX
+        ))
+    };
+    let short_side = short_side
+        .map(|short_side| match short_side.parse::<i64>() {
+            Ok(short_side) => u32::try_from(short_side).map_err(|_| out_of_range()),
             // An integer too large for `i64` is still an integer.
             Err(e)
                 if matches!(
@@ -92,7 +97,7 @@ fn thumbnail_options(
             {
                 Err(out_of_range())
             }
-            Err(_) => Err(bad_request("width must be an integer".to_owned())),
+            Err(_) => Err(bad_request("shortSide must be an integer".to_owned())),
         })
         .transpose()?;
     let format = match format {
@@ -103,20 +108,21 @@ fn thumbnail_options(
         Some(_) => return Err(bad_request("format must be png, jpeg or webp".to_owned())),
     };
     Ok(ThumbnailOptions {
-        width,
+        short_side,
         format,
         ..ThumbnailOptions::new()
     })
 }
 
-#[get("/documents/<id>/thumbnails?<width>&<format>")]
+#[get("/documents/<id>/thumbnails?<shortSide>&<format>")]
+#[allow(non_snake_case)] // the query parameter's name
 pub async fn thumbnails(
     id: &str,
-    width: Option<&str>,
+    shortSide: Option<&str>,
     format: Option<&str>,
     client: &State<PoliPageClient>,
 ) -> Result<Json<Value>, PoliPageError> {
-    let options = thumbnail_options(width, format)?;
+    let options = thumbnail_options(shortSide, format)?;
     let result = client.documents().thumbnails(id, Some(options)).await?;
     // Thumbnail is Deserialize-only in the SDK; map by hand.
     let value = json!(result
