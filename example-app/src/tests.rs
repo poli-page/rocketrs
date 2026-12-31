@@ -477,22 +477,32 @@ async fn pdf_routes_name_the_download_after_the_template() {
     }
 }
 
-/// Thumbnails send the SDK only the `width` and `format` the query has; the
-/// API validates the width's range.
+/// Thumbnails send the SDK only the `shortSide` and `format` the query has; the
+/// API validates the short side's range. The deprecated `width` is ignored.
 #[rocket::async_test]
-async fn thumbnails_pass_width_and_format_to_the_sdk() {
+async fn thumbnails_pass_short_side_and_format_to_the_sdk() {
     let cases = [
         ("", json!({})),
-        ("?width=64", json!({ "thumbnails": { "width": 64 } })),
         (
-            "?width=1200&format=webp",
-            json!({ "thumbnails": { "width": 1200, "format": "webp" } }),
+            "?shortSide=64",
+            json!({ "thumbnails": { "shortSide": 64 } }),
         ),
-        ("?width=1500", json!({ "thumbnails": { "width": 1500 } })),
+        (
+            "?shortSide=1200&format=webp",
+            json!({ "thumbnails": { "shortSide": 1200, "format": "webp" } }),
+        ),
+        (
+            "?shortSide=1500",
+            json!({ "thumbnails": { "shortSide": 1500 } }),
+        ),
         ("?format=png", json!({ "thumbnails": { "format": "png" } })),
         (
-            "?format=jpeg&width=300",
-            json!({ "thumbnails": { "width": 300, "format": "jpeg" } }),
+            "?format=jpeg&shortSide=300",
+            json!({ "thumbnails": { "shortSide": 300, "format": "jpeg" } }),
+        ),
+        (
+            "?width=300&format=png",
+            json!({ "thumbnails": { "format": "png" } }),
         ),
     ];
     for (query, expected) in cases {
@@ -512,23 +522,23 @@ async fn thumbnails_pass_width_and_format_to_the_sdk() {
     }
 }
 
-/// A `width` that is not a `u32` or an unknown `format` answers 400 with a
+/// A `shortSide` that is not a `u32` or an unknown `format` answers 400 with a
 /// JSON body, and the API is not called.
 #[rocket::async_test]
-async fn thumbnails_reject_bad_width_and_format_with_a_400_json_body() {
+async fn thumbnails_reject_bad_short_side_and_format_with_a_400_json_body() {
     // Not an integer: the message the API contract's case expects.
-    let integer = "width must be an integer";
-    let range = "width must be an integer from 0 to 4294967295";
+    let integer = "shortSide must be an integer";
+    let range = "shortSide must be an integer from 0 to 4294967295";
     let cases = [
-        ("?width=abc", integer),
-        ("?width=1.5", integer),
-        ("?width=", integer),
+        ("?shortSide=abc", integer),
+        ("?shortSide=1.5", integer),
+        ("?shortSide=", integer),
         // Outside `u32`: the message names the bounds.
-        ("?width=-5", range),
-        ("?width=4294967296", range),
+        ("?shortSide=-5", range),
+        ("?shortSide=4294967296", range),
         // Past `i64` in either direction: still an integer.
-        ("?width=9223372036854775808", range),
-        ("?width=-9223372036854775809", range),
+        ("?shortSide=9223372036854775808", range),
+        ("?shortSide=-9223372036854775809", range),
         ("?format=gif", "format must be png, jpeg or webp"),
         ("?format=PNG", "format must be png, jpeg or webp"),
     ];
@@ -726,6 +736,37 @@ fn manifest_code_is_the_handlers_own_and_version_is_the_pinned_one() {
             call["id"]
         );
     }
+}
+
+/// The kit draws a field from its own `FIELDS` table: a name it does not have
+/// breaks the call's form.
+#[test]
+fn manifest_fields_are_ones_the_kit_draws() {
+    let kit = include_str!("../static/poli-demo/demo.js");
+    let (_, fields) = kit.split_once("const FIELDS = {").unwrap();
+    let (fields, _) = fields.split_once("\n};").unwrap();
+    for call in manifest()["calls"].as_array().unwrap() {
+        for name in call["fields"].as_array().unwrap() {
+            let entry = format!("\n\t{}: {{", name.as_str().unwrap());
+            assert!(
+                fields.contains(&entry),
+                "{}: no kit field {name}",
+                call["id"]
+            );
+        }
+    }
+}
+
+#[test]
+fn manifest_lists_whoami_under_identity() {
+    let manifest = manifest();
+    let whoami = manifest["calls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|call| call["id"] == "auth-whoami")
+        .unwrap();
+    assert_eq!(whoami["group"], "Identity");
 }
 
 #[test]

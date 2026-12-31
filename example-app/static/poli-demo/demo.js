@@ -4,12 +4,12 @@
 // innerHTML.
 
 const THEME_KEY = 'pp-demo-theme';
-const GROUPS = ['Render', 'Documents', 'Errors'];
+const GROUPS = ['Render', 'Documents', 'Identity', 'Errors'];
 const DEFAULTS = {
 	project: 'getting-started',
 	template: 'welcome',
 	name: 'SDK Demo',
-	width: '',
+	shortSide: '',
 	format: '',
 };
 const FIELDS = {
@@ -19,7 +19,7 @@ const FIELDS = {
 		options: [{ value: 'welcome' }, { value: 'does-not-exist' }],
 	},
 	name: { label: 'Name', type: 'text' },
-	width: { label: 'Width', type: 'number' },
+	shortSide: { label: 'Short side', type: 'number' },
 	format: {
 		label: 'Format',
 		options: [
