@@ -244,7 +244,7 @@ POLI_CONTRACT=<path to contract.json> cargo test --test contract
 
 Every `impl` case must pass, and the suite fails without `POLI_CONTRACT`.
 
-The same suite checks that the calls of `example-app/static/demo-manifest.json` are the contract's demo routes (`implDemo`), plus `POST /render/file` and `GET /errors/not-found`, no more and no less. It downloads the contract repository's `check-consumer.py` at the commit `api-contract.pin` names, so it needs `curl`, `python3` and network access.
+The same suite checks that the calls of `example-app/static/demo-manifest.json` are the contract's demo routes (`implDemo`), plus `POST /render/file` and `GET /errors/not-found`, no more and no less, each with the contract's `group` and `fields`, and that `example-app/static/poli-demo/` holds the files of the contract's `demo-kit/`. It downloads the contract repository's `check-consumer.py` at the commit `api-contract.pin` names, so it needs `curl`, `python3` and network access.
 
 It also runs `check-consumer.py docs`, which fails when this README or the docs site leaves out a demo route, or when `api-contract.pin` moved since the last release with no CHANGELOG entry above that release (under "Unreleased", or in the new version's section of a release PR). It reads the release tags, so it needs a full clone (CI fetches the history itself).
 

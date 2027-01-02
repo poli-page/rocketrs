@@ -11,7 +11,7 @@ All notable changes to `poli-page-rocket` are documented here. Format follows [K
 
 ### Changed
 
-- Follows `poli-page/sdk-rust` main at `800062a2`, version 0.33, up from 0.17 (API contract v0.33.0-dev.2, `5af4731d`, up from v0.23.0), taken by git revision in the crate and in the example app until the SDK release that carries it. `sdk.pin` records the revision and `api-contract.pin` moves with it.
+- Follows `poli-page/sdk-rust` main at `8fff9212`, version 0.33, up from 0.17 (API contract v0.33.0-dev.3, `cda6454a`, up from v0.23.0), taken by git revision in the crate and in the example app until the SDK release that carries it. `sdk.pin` records the revision and `api-contract.pin` moves with it.
 - A render's `diagnostics` can also carry the kinds `ignored-attribute` and `ignored-style`. `Diagnostic::kind` is a plain string, so the crate passes them through unchanged.
 - A render the API refuses with `422 UNSUPPORTED_FEATURE` (the template uses something the renderer does not support) reaches the client as a `422` with that `code`, as the contract's cases expect.
 - Example app: `POST /documents` answers the whole document descriptor (and `id`), and `GET /documents/<id>/verify` answers `{ matches }` without `sha256`, as the contract's cases expect. The descriptor includes the SDK's `diagnostics`.

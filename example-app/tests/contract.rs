@@ -27,9 +27,11 @@
 //! are all the contract's `impl` ids.
 //!
 //! The demo manifest (`static/demo-manifest.json`) must list the contract's
-//! demo routes, no more and no less: the contract repo's `check-consumer.py`,
-//! downloaded with `curl` at the commit `api-contract.pin` names, checks it
-//! (`curl` and `python3` must be installed).
+//! demo routes, no more and no less, with their groups and fields, and
+//! `static/poli-demo/` must hold the contract's demo kit: the contract repo's
+//! `check-consumer.py`, downloaded with `curl` at the commit
+//! `api-contract.pin` names, checks both (`curl`, `python3` and `git` must be
+//! installed).
 //!
 //! The same script's `docs` command checks that the README and the docs site
 //! name every demo route, and that a moved `api-contract.pin` has its

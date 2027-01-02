@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 poli-page-rocket   = { path = ".." }
-poli-page          = { git = "https://github.com/poli-page/sdk-rust", rev = "800062a27059e4a1df03a98fbcf9fafaefe1b873", version = "0.33" }
+poli-page          = { git = "https://github.com/poli-page/sdk-rust", rev = "8fff9212e25411dd7964b506543808d24dd726de", version = "0.33" }
 rocket             = { version = "0.5", features = ["json"] }
 serde              = { version = "1", features = ["derive"] }
 serde_json         = "1"
