@@ -980,7 +980,7 @@ checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
 [[package]]
 name = "poli-page"
 version = "0.33.0"
-source = "git+https://github.com/poli-page/sdk-rust?rev=800062a27059e4a1df03a98fbcf9fafaefe1b873#800062a27059e4a1df03a98fbcf9fafaefe1b873"
+source = "git+https://github.com/poli-page/sdk-rust?rev=8fff9212e25411dd7964b506543808d24dd726de#8fff9212e25411dd7964b506543808d24dd726de"
 dependencies = [
  "bytes",
  "futures-core",
